@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mac판 자동 업데이트 목록 (Sparkle). scripts/release-mac.sh가 쓴다. 앱의 SUFeedURL이 이 파일을 본다. -->
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Music Proto</title>
+    <item>
+      <title>Music Proto 0.2.0</title>
+      <pubDate>Fri, 18 Dec 2026 14:08:09 +0000</pubDate>
+      <sparkle:version>0.2.0</sparkle:version>
+      <sparkle:shortVersionString>0.2.0</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://github.com/Siaroa09/music-proto/releases/tag/v0.2.0</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/Siaroa09/music-proto/releases/download/v0.2.0/MusicProto-mac-0.2.0.zip" sparkle:edSignature="Tqjb5Rz0Fu/O3gjCGvq9bSrZLmUTWilY1B4f5JfxFTPlc+sJxUqggiE/ALc/khMG/umEGlJzTNpzztuHAgPhDg==" length="4077147" type="application/octet-stream"/>
+    </item>
+  </channel>
+</rss>
