@@ -153,8 +153,9 @@ public sealed class ScrubBar : Grid
     {
         if (_dragValue == null) return;
         _dragValue = FractionAt(e);
-        ReleasePointerCapture(e.Pointer);
+        // 먼저 확정한다: 잡기를 놓으면 PointerCaptureLost가 바로 불려 끄던 값이 지워질 수 있다
         EndDrag(commit: true);
+        ReleasePointerCapture(e.Pointer);
         e.Handled = true;
     }
 
@@ -170,6 +171,32 @@ public sealed class ScrubBar : Grid
         Preview?.Invoke(null);
         UpdateActive();
         Layout();
+    }
+
+    protected override Microsoft.UI.Xaml.Automation.Peers.AutomationPeer OnCreateAutomationPeer() => new ScrubBarPeer(this);
+
+    /// <summary>화면 읽기 프로그램에는 0–100% 값 막대(슬라이더)로 알린다</summary>
+    private sealed class ScrubBarPeer(ScrubBar owner)
+        : Microsoft.UI.Xaml.Automation.Peers.FrameworkElementAutomationPeer(owner), Microsoft.UI.Xaml.Automation.Provider.IRangeValueProvider
+    {
+        protected override Microsoft.UI.Xaml.Automation.Peers.AutomationControlType GetAutomationControlTypeCore() =>
+            Microsoft.UI.Xaml.Automation.Peers.AutomationControlType.Slider;
+
+        protected override object? GetPatternCore(Microsoft.UI.Xaml.Automation.Peers.PatternInterface patternInterface) =>
+            patternInterface == Microsoft.UI.Xaml.Automation.Peers.PatternInterface.RangeValue ? this : base.GetPatternCore(patternInterface);
+
+        public double Value => Math.Round(owner.Value * 100);
+        public double Minimum => 0;
+        public double Maximum => 100;
+        public double SmallChange => 5;
+        public double LargeChange => 10;
+        public bool IsReadOnly => !owner.IsActiveEnabled;
+
+        public void SetValue(double value)
+        {
+            owner.Value = value / 100;
+            owner.Commit?.Invoke(owner.Value);
+        }
     }
 
     private void OnKeyDown(object sender, KeyRoutedEventArgs e)

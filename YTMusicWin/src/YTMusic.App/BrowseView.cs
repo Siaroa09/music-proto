@@ -200,6 +200,8 @@ public sealed class BrowseView : Grid
             _content.Children.Add(Notice("아직 여기에 보여 줄 게 없어요."));
         _content.Children.Add(_shelves);
         AppendNew();
+        // 칩 상자에서 칩을 눌러 다시 그렸으면 스크롤 위치에 맞게 상자·위 막대를 다시 맞춘다
+        DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, OnScroll);
     }
 
     /// 새로 붙은 선반만 그리고, 이미 그린 곡 표에는 늘어난 곡만 덧붙인다.
@@ -434,21 +436,8 @@ public sealed class BrowseView : Grid
             art.Children.Add(play);
         }
 
-        // 지금 재생 중인 카드: 아트 모서리에 살아 있는 막대 (Mac: 빨간 알약 안의 흰 막대)
-        var cardBars = new EqualizerBars(Theme.TextPrimary, 3, 12);
-        var badge = new Border
-        {
-            Background = Theme.Accent,
-            CornerRadius = new CornerRadius(12),
-            Padding = new Thickness(8, 6, 8, 6),
-            Margin = new Thickness(8),
-            Child = cardBars,
-            HorizontalAlignment = circle ? HorizontalAlignment.Center : HorizontalAlignment.Left,
-            VerticalAlignment = VerticalAlignment.Top,
-            Visibility = Visibility.Collapsed,
-            IsHitTestVisible = false,
-        };
-        art.Children.Add(badge);
+        // 지금 재생 중인 카드: 아트 모서리에 살아 있는 막대 (Mac: 빨간 알약 안의 흰 막대). 지금 곡이 될 때 만든다.
+        Border? badge = null;
 
         var texts = new StackPanel { Spacing = 3, Width = artWidth };
         var title = Ui.Text(item.Title, 15, FontWeights.SemiBold, maxLines: 2);
@@ -460,8 +449,24 @@ public sealed class BrowseView : Grid
         }
         _nowPlayingLabels.Add((item, title, current =>
         {
+            if (current && badge == null)
+            {
+                badge = new Border
+                {
+                    Background = Theme.Accent,
+                    CornerRadius = new CornerRadius(12),
+                    Padding = new Thickness(8, 6, 8, 6),
+                    Margin = new Thickness(8),
+                    Child = new EqualizerBars(Theme.TextPrimary, 3, 12),
+                    HorizontalAlignment = circle ? HorizontalAlignment.Center : HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    IsHitTestVisible = false,
+                };
+                art.Children.Add(badge);
+            }
+            if (badge == null) return;
             badge.Visibility = current ? Visibility.Visible : Visibility.Collapsed;
-            cardBars.SetAnimating(current && _context.Player.IsPlaying);
+            ((EqualizerBars)badge.Child).SetAnimating(current && _context.Player.IsPlaying);
         }));
 
         var card = new StackPanel { Spacing = 10, Padding = new Thickness(10) };
@@ -506,17 +511,8 @@ public sealed class BrowseView : Grid
         var circleArt = item.Shape == ThumbnailShape.Circle;
         var art = new Grid { Width = 48, Height = 48, VerticalAlignment = VerticalAlignment.Center };
         art.Children.Add(Ui.Art(item.ThumbnailUrl, 48, 48, 4, circleArt));
-        // 지금 곡이면 아트가 어두워지고 막대가 선다 (Mac SongRow)
-        var rowBars = new EqualizerBars(Theme.Accent, 3, 16) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        var playing = new Border
-        {
-            Background = Theme.Black(0.5),
-            CornerRadius = new CornerRadius(circleArt ? 24 : 4),
-            Child = rowBars,
-            Visibility = Visibility.Collapsed,
-            IsHitTestVisible = false,
-        };
-        art.Children.Add(playing);
+        // 지금 곡이면 아트가 어두워지고 막대가 선다 (Mac SongRow). 지금 곡이 될 때 만든다.
+        Border? playing = null;
         row.Children.Add(art);
         var texts = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
         var title = Ui.Text(item.Title, 14, FontWeights.SemiBold);
@@ -526,8 +522,20 @@ public sealed class BrowseView : Grid
         row.Children.Add(texts);
         _nowPlayingLabels.Add((item, title, current =>
         {
+            if (current && playing == null)
+            {
+                playing = new Border
+                {
+                    Background = Theme.Black(0.5),
+                    CornerRadius = new CornerRadius(circleArt ? 24 : 4),
+                    Child = new EqualizerBars(Theme.Accent, 3, 16) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center },
+                    IsHitTestVisible = false,
+                };
+                art.Children.Add(playing);
+            }
+            if (playing == null) return;
             playing.Visibility = current ? Visibility.Visible : Visibility.Collapsed;
-            rowBars.SetAnimating(current && _context.Player.IsPlaying);
+            ((EqualizerBars)playing.Child).SetAnimating(current && _context.Player.IsPlaying);
         }));
         var pressable = Ui.Pressable(row, () => _context.Open(item), radius: 8);
         pressable.PointerEntered += (_, _) => _ambient.Hover(item.ThumbnailUrl, true);
@@ -1069,8 +1077,9 @@ public sealed class TrackList : StackPanel
         // 번호 자리: 지금 곡이면 번호 대신 막대 (Mac TrackRow)
         var numberText = Ui.Text(number.ToString(), 14, FontWeights.Medium, Theme.TextSecondary);
         numberText.HorizontalAlignment = HorizontalAlignment.Center;
-        var numberBars = new EqualizerBars(Theme.Accent, 3, 14) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
-        Add(row, new Grid { Children = { numberText, numberBars } }, 0, HorizontalAlignment.Center);
+        var numberCell = new Grid { Children = { numberText } };
+        EqualizerBars? numberBars = null; // 긴 재생목록에서 줄마다 만들지 않게, 지금 곡이 될 때 만든다
+        Add(row, numberCell, 0, HorizontalAlignment.Center);
 
         var main = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         if (_showsArt) main.Children.Add(Ui.Art(item.ThumbnailUrl, 36, 36, 4));
@@ -1084,7 +1093,13 @@ public sealed class TrackList : StackPanel
         Add(row, Ui.Text(item.Duration ?? "", 13, FontWeights.Normal, Theme.TextSecondary), 3, HorizontalAlignment.Right);
         _page.Register(item, title, current =>
         {
+            if (current && numberBars == null)
+            {
+                numberBars = new EqualizerBars(Theme.Accent, 3, 14) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                numberCell.Children.Add(numberBars);
+            }
             numberText.Visibility = current ? Visibility.Collapsed : Visibility.Visible;
+            if (numberBars == null) return;
             numberBars.Visibility = current ? Visibility.Visible : Visibility.Collapsed;
             numberBars.SetAnimating(current && _page.Context.Player.IsPlaying);
         });

@@ -238,6 +238,14 @@ public sealed class MainWindow : Window
             // 재생·작업 표시줄 플레이어를 사람 손 없이 확인하려고 둔다. 평소에는 이 변수가 없어서 아무 일도 안 한다.
             // MUSICPROTO_TEST_ICONS가 있으면 그린 아이콘을 모두 늘어놓은 창을 띄운다 (Windows에서 아이콘이 제대로 그려지는지 확인용).
             if (Environment.GetEnvironmentVariable("MUSICPROTO_TEST_ICONS") is { Length: > 0 }) ShowIconGallery();
+            // MUSICPROTO_TEST_OPEN=settings:<탭>|focus면 설정 창(general·sound·lyrics·focus 탭)이나 집중 모드를 연다 (아이콘·화면 확인용)
+            switch (Environment.GetEnvironmentVariable("MUSICPROTO_TEST_OPEN"))
+            {
+                case { } open when open.StartsWith("settings", StringComparison.Ordinal):
+                    OpenSettings(open.Contains(':') ? open[(open.IndexOf(':') + 1)..] : null);
+                    break;
+                case "focus": ToggleFocus(); break;
+            }
             // MUSICPROTO_TEST_PANEL=queue|lyrics면 곡을 튼 뒤 오른쪽 패널을 그 탭으로 연다 (패널 배경 확인용).
             if (Environment.GetEnvironmentVariable("MUSICPROTO_TEST_PLAY") is { Length: > 0 } testVideoId)
             {

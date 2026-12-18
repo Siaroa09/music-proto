@@ -348,6 +348,13 @@ public sealed class Aurora : Canvas
         SetColor(Theme.AccentColor, animate: false);
         SizeChanged += (_, e) => LayOut(e.NewSize.Width, e.NewSize.Height);
         Unloaded += (_, _) => _drift?.Stop();
+        // 패널을 닫았다 다시 열면(같은 패널이 다시 붙으면) 떠도는 움직임을 다시 만든다
+        Loaded += (_, _) =>
+        {
+            if (ActualWidth <= 0) return;
+            _laidOutWidth = 0;
+            LayOut(ActualWidth, ActualHeight);
+        };
     }
 
     /// 아트 색 하나에서 비슷한 색 셋 (같은 색, 색상환 이웃 둘). 거의 무채색이면 보랏빛으로 피운다.

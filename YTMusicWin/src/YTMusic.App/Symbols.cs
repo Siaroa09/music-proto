@@ -16,7 +16,7 @@ namespace YTMusic.App;
 //       사이드바 18pt → 24, CircleIconButton(size) 의 size×0.38pt → size×0.507
 // 굵기: 기호마다 Mac에서 주로 쓰는 굵기로 그려 두었다 (아래 표의 SymbolWeight). 다른 굵기는 DrawnIcon(weight:)로.
 //
-// Windows Glyph 역할 → Symbols (★ = MenuFlyoutItem.Icon 자리: Grid는 못 들어가서 Symbols.MenuIcon을 쓴다)
+// Windows Glyph 역할 → Symbols (★ = MenuFlyoutItem.Icon 자리: Grid는 못 들어가서 Ui.MenuIcon의 Segoe 글자를 쓴다)
 //   Play → PlayFill                         Pause → PauseFill
 //   Next → ForwardEndFill (트레이: ForwardFill)   Previous → BackwardEndFill (트레이: BackwardFill)
 //   RepeatAll → Repeat                      RepeatOne → Repeat1                Shuffle → Shuffle
@@ -596,62 +596,6 @@ public static class Symbols
     }
 
     private static readonly Dictionary<string, string> Markup = new();
-
-    /// <summary>
-    /// 메뉴(MenuFlyoutItem.Icon)처럼 IconElement만 받는 자리용: 같은 그림을 SVG로 그린 ImageIcon.
-    /// 색이 그림에 박히므로 글자색이 바뀌는 자리(선택·비활성)는 따라가지 않는다.
-    /// </summary>
-    public static ImageIcon MenuIcon(string symbol, Windows.UI.Color color, SymbolWeight? weight = null)
-    {
-        var source = new SvgImageSource();
-        _ = LoadSvgAsync(source, ToSvg(symbol, color, weight));
-        return new ImageIcon { Source = source };
-    }
-
-    private static async Task LoadSvgAsync(SvgImageSource source, string svg)
-    {
-        try
-        {
-            using var stream = new InMemoryRandomAccessStream();
-            using (var writer = new DataWriter(stream))
-            {
-                writer.WriteString(svg);
-                await writer.StoreAsync();
-                writer.DetachStream();
-            }
-            stream.Seek(0);
-            await source.SetSourceAsync(stream);
-        }
-        catch (Exception error)
-        {
-            System.Diagnostics.Debug.WriteLine($"메뉴 아이콘을 못 그렸다: {error.Message}");
-        }
-    }
-
-    /// <summary>24×24 SVG 문서 (모르는 이름이면 빈 그림)</summary>
-    public static string ToSvg(string symbol, Windows.UI.Color color, SymbolWeight? weight = null)
-    {
-        var hex = $"#{color.R:X2}{color.G:X2}{color.B:X2}";
-        var opacity = (color.A / 255.0).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
-        var body = new System.Text.StringBuilder();
-        if (Table.TryGetValue(symbol, out var definition))
-        {
-            var factor = weight is { } w ? StrokeFactor(definition.Weight, w) : 1;
-            foreach (var part in definition.Parts)
-            {
-                if (part.Stroke > 0)
-                {
-                    var width = (part.Stroke * factor).ToString("0.###", System.Globalization.CultureInfo.InvariantCulture);
-                    body.Append($"<path d='{part.Data}' fill='none' stroke='{hex}' stroke-opacity='{opacity}' stroke-width='{width}' stroke-linecap='round' stroke-linejoin='round'/>");
-                }
-                else
-                {
-                    body.Append($"<path d='{part.Data}' fill='{hex}' fill-opacity='{opacity}' fill-rule='{(part.EvenOdd ? "evenodd" : "nonzero")}'/>");
-                }
-            }
-        }
-        return $"<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'>{body}</svg>";
-    }
 }
 
 /// <summary>
