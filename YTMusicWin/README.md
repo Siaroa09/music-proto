@@ -92,6 +92,25 @@ PC가 ARM이면 자동으로 `win-arm64`, 아니면 `win-x64`로 빌드해요.
 로그인 쿠키는 `%LOCALAPPDATA%\MusicProto\WebView2`에 남아서 껐다 켜도 로그인이 유지돼요. 로그아웃하면 지워져요.
 설정(볼륨·반복·재생 속도·가사 스위치 등)은 `%LOCALAPPDATA%\MusicProto\settings.json`에 있어요. 지우면 처음 값으로 돌아가요.
 
+## exe 만들기
+
+**Windows PC에서 (가장 확실해요):** PowerShell에서
+
+```powershell
+cd YTMusicWin
+.\scripts\build-exe.ps1
+```
+
+- `dist\MusicProto-win-x64\MusicProto.exe`와 같은 이름의 zip이 생겨요. PC가 ARM이면 자동으로 arm64로 만들어요(`-Arch x64`로 고를 수 있어요).
+- .NET 런타임과 Windows App SDK 런타임을 함께 넣어서, 다른 PC에 폴더째 옮겨도 따로 설치할 게 없어요(WebView2 런타임만 있으면 돼요. Windows 11에는 있어요).
+- 준비물: .NET 10 SDK.
+
+**이 Mac에서 만든 것 (2026-12-18):** `dist/MusicProto-win-x64-mac-build.zip` (x64, 46MB)
+- .NET 런타임은 들어 있지만, Windows App SDK를 넣는 단계와 리소스 파일(`resources.pri`)을 만드는 단계는 Windows 전용 도구라 건너뛰었어요.
+- 그래서 실행하려면 그 PC에 **Windows App Runtime 1.8**(x64)을 먼저 설치해야 해요(Microsoft의 Windows App SDK 다운로드 페이지).
+- 그래도 시작하자마자 꺼지면 `resources.pri`가 없어서일 수 있어요. 그때는 위의 `build-exe.ps1`로 Windows에서 만들어 주세요.
+- 서명하지 않은 exe라서 처음 실행할 때 "Windows의 PC 보호" 창이 뜰 수 있어요: "추가 정보 → 실행".
+
 ## Mac에서 컴파일 검사
 
 ```bash
@@ -147,6 +166,7 @@ cmp swift.txt cs.txt
 | `src/YTMusic.App/Icons.cs` | 앱이 직접 그리는 벡터 아이콘 |
 | `src/YTMusic.App/TaskbarPlayer.cs` | 작업 표시줄 플레이어 |
 | `src/YTMusic.App/TrayIcon.cs` | 알림 영역 아이콘과 작은 플레이어·메뉴 |
+| `scripts/build-exe.ps1` | Windows에서 exe·zip 만들기 (런타임 포함) |
 
 ## 주의
 
