@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- 저장한 응답을 파싱해 보는 명령줄 도구 (Swift ytm-probe와 같은 명령. canonical 출력은 바이트 단위로 같다) -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>YTMusic.Probe</RootNamespace>
+    <AssemblyName>ytm-probe</AssemblyName>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\YTMusic.Core\YTMusic.Core.csproj" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,482 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-16T10:00:08+00:00",
+  "title": "Design System: Music Proto",
+  "extensions": {
+    "platform": "Native macOS 14+ SwiftUI (PRODUCT.md records `ios`). Values are SwiftUI points; 1px = 1pt. Dark only.",
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Window Black",
+        "canonical": "Color(red: 3/255, green: 3/255, blue: 3/255)",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(25% 0 0)",
+          "oklch(35% 0 0)",
+          "oklch(47% 0 0)",
+          "oklch(60% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "panel": {
+        "role": "neutral",
+        "displayName": "Panel Charcoal",
+        "canonical": "Color(red: 18/255, green: 18/255, blue: 18/255)",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(25% 0 0)",
+          "oklch(35% 0 0)",
+          "oklch(47% 0 0)",
+          "oklch(60% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      },
+      "raised": {
+        "role": "neutral",
+        "displayName": "Raised Veil",
+        "canonical": "Color.white.opacity(0.07)",
+        "tonalRamp": [
+          "rgba(255,255,255,0.03)",
+          "rgba(255,255,255,0.05)",
+          "rgba(255,255,255,0.06)",
+          "rgba(255,255,255,0.07)",
+          "rgba(255,255,255,0.08)",
+          "rgba(255,255,255,0.1)",
+          "rgba(255,255,255,0.16)",
+          "rgba(255,255,255,0.2)"
+        ]
+      },
+      "text-primary": {
+        "role": "neutral",
+        "displayName": "White",
+        "canonical": "Color.white",
+        "tonalRamp": [
+          "rgba(255,255,255,0.3)",
+          "rgba(255,255,255,0.4)",
+          "rgba(255,255,255,0.5)",
+          "rgba(255,255,255,0.6)",
+          "rgba(255,255,255,0.7)",
+          "rgba(255,255,255,0.8)",
+          "rgba(255,255,255,0.9)",
+          "rgba(255,255,255,1)"
+        ]
+      },
+      "text-secondary": {
+        "role": "neutral",
+        "displayName": "White 70",
+        "canonical": "Color.white.opacity(0.7)",
+        "tonalRamp": [
+          "rgba(255,255,255,0.3)",
+          "rgba(255,255,255,0.4)",
+          "rgba(255,255,255,0.5)",
+          "rgba(255,255,255,0.6)",
+          "rgba(255,255,255,0.7)",
+          "rgba(255,255,255,0.8)",
+          "rgba(255,255,255,0.9)",
+          "rgba(255,255,255,1)"
+        ]
+      },
+      "text-tertiary": {
+        "role": "neutral",
+        "displayName": "White 50",
+        "canonical": "Color.white.opacity(0.5)",
+        "tonalRamp": [
+          "rgba(255,255,255,0.3)",
+          "rgba(255,255,255,0.4)",
+          "rgba(255,255,255,0.5)",
+          "rgba(255,255,255,0.6)",
+          "rgba(255,255,255,0.7)",
+          "rgba(255,255,255,0.8)",
+          "rgba(255,255,255,0.9)",
+          "rgba(255,255,255,1)"
+        ]
+      },
+      "fill": {
+        "role": "neutral",
+        "displayName": "Veil Fill",
+        "canonical": "Color.white.opacity(0.1)",
+        "tonalRamp": [
+          "rgba(255,255,255,0.03)",
+          "rgba(255,255,255,0.05)",
+          "rgba(255,255,255,0.06)",
+          "rgba(255,255,255,0.07)",
+          "rgba(255,255,255,0.08)",
+          "rgba(255,255,255,0.1)",
+          "rgba(255,255,255,0.16)",
+          "rgba(255,255,255,0.2)"
+        ]
+      },
+      "fill-hover": {
+        "role": "neutral",
+        "displayName": "Veil Fill Hover",
+        "canonical": "Color.white.opacity(0.16)",
+        "tonalRamp": [
+          "rgba(255,255,255,0.03)",
+          "rgba(255,255,255,0.05)",
+          "rgba(255,255,255,0.06)",
+          "rgba(255,255,255,0.07)",
+          "rgba(255,255,255,0.08)",
+          "rgba(255,255,255,0.1)",
+          "rgba(255,255,255,0.16)",
+          "rgba(255,255,255,0.2)"
+        ]
+      },
+      "hover": {
+        "role": "neutral",
+        "displayName": "Hover Wash",
+        "canonical": "Color.white.opacity(0.06)",
+        "tonalRamp": [
+          "rgba(255,255,255,0.03)",
+          "rgba(255,255,255,0.05)",
+          "rgba(255,255,255,0.06)",
+          "rgba(255,255,255,0.07)",
+          "rgba(255,255,255,0.08)",
+          "rgba(255,255,255,0.1)",
+          "rgba(255,255,255,0.16)",
+          "rgba(255,255,255,0.2)"
+        ]
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "Color.white.opacity(0.2)",
+        "tonalRamp": [
+          "rgba(255,255,255,0.03)",
+          "rgba(255,255,255,0.05)",
+          "rgba(255,255,255,0.06)",
+          "rgba(255,255,255,0.07)",
+          "rgba(255,255,255,0.08)",
+          "rgba(255,255,255,0.1)",
+          "rgba(255,255,255,0.16)",
+          "rgba(255,255,255,0.2)"
+        ]
+      },
+      "divider": {
+        "role": "neutral",
+        "displayName": "Divider",
+        "canonical": "Color.white.opacity(0.08)",
+        "tonalRamp": [
+          "rgba(255,255,255,0.03)",
+          "rgba(255,255,255,0.05)",
+          "rgba(255,255,255,0.06)",
+          "rgba(255,255,255,0.07)",
+          "rgba(255,255,255,0.08)",
+          "rgba(255,255,255,0.1)",
+          "rgba(255,255,255,0.16)",
+          "rgba(255,255,255,0.2)"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "YouTube Red",
+        "canonical": "Color(red: 1, green: 0, blue: 0.2)",
+        "tonalRamp": [
+          "oklch(18% 0.07 22)",
+          "oklch(28% 0.11 22)",
+          "oklch(40% 0.16 22)",
+          "oklch(52% 0.21 22)",
+          "oklch(63% 0.25 22)",
+          "oklch(73% 0.18 22)",
+          "oklch(84% 0.10 22)",
+          "oklch(95% 0.03 22)"
+        ]
+      },
+      "on-light": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "Color.black",
+        "tonalRamp": [
+          "oklch(15% 0 0)",
+          "oklch(25% 0 0)",
+          "oklch(35% 0 0)",
+          "oklch(47% 0 0)",
+          "oklch(60% 0 0)",
+          "oklch(72% 0 0)",
+          "oklch(84% 0 0)",
+          "oklch(95% 0 0)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "greeting": {
+        "displayName": "Greeting",
+        "purpose": "Home page time-of-day greeting, replaced by the selected chip name."
+      },
+      "page-title": {
+        "displayName": "Page Title",
+        "purpose": "Titles of Explore, Library, History and pushed pages."
+      },
+      "shelf-title": {
+        "displayName": "Shelf Title",
+        "purpose": "One-line shelf heading."
+      },
+      "shelf-strapline": {
+        "displayName": "Shelf Strapline",
+        "purpose": "API strapline, below the shelf title in White 70."
+      },
+      "card-title": {
+        "displayName": "Card Title",
+        "purpose": "Media card title, up to two lines."
+      },
+      "card-subtitle": {
+        "displayName": "Card Subtitle",
+        "purpose": "Media card subtitle, up to two lines, White 70."
+      },
+      "row-title": {
+        "displayName": "Row Title",
+        "purpose": "Song row title, one line."
+      },
+      "row-subtitle": {
+        "displayName": "Row Subtitle",
+        "purpose": "Song row subtitle, one line, White 70."
+      },
+      "nav": {
+        "displayName": "Nav",
+        "purpose": "Sidebar section labels."
+      },
+      "chip": {
+        "displayName": "Chip",
+        "purpose": "Mood chip labels."
+      },
+      "pill": {
+        "displayName": "Pill",
+        "purpose": "Pill button labels."
+      }
+    },
+    "shadows": [
+      {
+        "name": "play-lift",
+        "value": "0 6px 10px rgba(0,0,0,0.45)",
+        "swiftui": ".shadow(color: .black.opacity(0.45), radius: 10, y: 6)",
+        "purpose": "Only under the red play button floating over artwork."
+      }
+    ],
+    "focus": [
+      {
+        "name": "keyboard-ring",
+        "value": "2px solid rgba(255,255,255,0.9), inset, in the control's own shape",
+        "swiftui": "FocusRing modifier: strokeBorder(Color.white.opacity(0.9), lineWidth: 2) shown when focused && FocusVisibility.isKeyboard; .focusEffectDisabled()",
+        "purpose": "Replaces the system blue ring; visible only after Tab/arrow keys, hidden on mouse down."
+      }
+    ],
+    "motion": [
+      {
+        "name": "press",
+        "value": "spring(response 0.25, damping 0.7); scale 0.97 default, 0.95 pill/chip, 0.92 circle, 0.9 play, 0.96 tile, 0.98 nav, 0.985 row",
+        "purpose": "PressableStyle on every tappable view."
+      },
+      {
+        "name": "card-lift",
+        "value": "spring(response 0.32, damping 0.78); play button opacity + 8pt rise",
+        "purpose": "Card hover / keyboard focus. Reduce Motion: easeOut 0.15, opacity only."
+      },
+      {
+        "name": "hover",
+        "value": "easeOut 0.12–0.18s",
+        "purpose": "Hover fills on chips, nav, rows, cards, tiles."
+      },
+      {
+        "name": "ambient-wash",
+        "value": "easeInOut 0.6s; 120ms dwell before change, 200ms before release to base",
+        "purpose": "Wash colour follows the artwork under the pointer. Reduce Motion: linear 0.2s."
+      },
+      {
+        "name": "image-fade",
+        "value": "easeOut 0.25s (thumbnails), 0.4s (wash image)",
+        "purpose": "Remote artwork fade-in over the Raised Veil placeholder."
+      },
+      {
+        "name": "page-push",
+        "value": "easeOut 0.25s, opacity + 6pt rise",
+        "purpose": "Pushing/popping in-app pages. Reduce Motion: linear 0.15s, no rise."
+      },
+      {
+        "name": "shelf-page",
+        "value": "spring(response 0.45, damping 0.9)",
+        "purpose": "‹ › paging of carousels."
+      },
+      {
+        "name": "skeleton-pulse",
+        "value": "easeInOut 0.9s repeat autoreverse, opacity 1↔0.55",
+        "purpose": "Loading placeholders; static under Reduce Motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "window-min",
+        "value": "960x600"
+      },
+      {
+        "name": "window-default",
+        "value": "1320x860"
+      }
+    ],
+    "metrics": {
+      "sidebarWidth": "240px",
+      "washHeight": "340px",
+      "topBarHeight": "56px",
+      "cardWidth": "176px",
+      "wideCardWidth": "300px (16:9)",
+      "rowColumnWidth": "360px",
+      "tileColumnWidth": "200px",
+      "shelfAvatar": "56px",
+      "songThumb": "48px"
+    }
+  },
+  "components": [
+    {
+      "name": "Pill Button",
+      "kind": "button",
+      "refersTo": "pill-button",
+      "description": "Outlined capsule for 더보기 / 로그아웃 / 다시 시도. Web approximation of the SwiftUI view; SF Symbols drawn as plain SVG stand-ins.",
+      "html": "<button class=\"ds-pill\">더보기</button>",
+      "css": ".ds-pill { font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; height: 32px; padding: 0 14px; border-radius: 9999px; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.2); font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s, transform 0.25s; } .ds-pill:hover { background: rgba(255,255,255,0.1); } .ds-pill:active { transform: scale(0.95); } .ds-pill:focus-visible { outline: 2px solid rgba(255,255,255,0.9); outline-offset: -2px; }"
+    },
+    {
+      "name": "Prominent Pill",
+      "kind": "button",
+      "refersTo": "pill-button-prominent",
+      "description": "Solid white capsule, used only for sign-in. Web approximation of the SwiftUI view; SF Symbols drawn as plain SVG stand-ins.",
+      "html": "<button class=\"ds-pill-prominent\">로그인</button>",
+      "css": ".ds-pill-prominent { font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; height: 32px; padding: 0 14px; border-radius: 9999px; background: #fff; color: #000; border: none; font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s, transform 0.25s; } .ds-pill-prominent:hover { background: rgba(255,255,255,0.88); } .ds-pill-prominent:active { transform: scale(0.95); } .ds-pill-prominent:focus-visible { outline: 2px solid rgba(255,255,255,0.9); outline-offset: -2px; outline-offset: 2px; }"
+    },
+    {
+      "name": "Shelf Arrows",
+      "kind": "button",
+      "refersTo": "circle-icon-button",
+      "description": "Outlined 36px circle buttons that page a shelf; 30% when disabled. Web approximation of the SwiftUI view; SF Symbols drawn as plain SVG stand-ins.",
+      "html": "<div class=\"ds-arrows\"><button class=\"ds-circle\" disabled aria-label=\"이전\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\" aria-hidden=\"true\"><path d=\"M9 2.5 4.5 7 9 11.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button><button class=\"ds-circle\" aria-label=\"다음\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\" aria-hidden=\"true\"><path d=\"M5 2.5 9.5 7 5 11.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button></div>",
+      "css": ".ds-arrows { display: flex; gap: 14px; background: #121212; padding: 12px; } .ds-circle { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.2); cursor: pointer; transition: background 0.15s, transform 0.25s; } .ds-circle:hover:not(:disabled) { background: rgba(255,255,255,0.1); } .ds-circle:active:not(:disabled) { transform: scale(0.92); } .ds-circle:disabled { opacity: 0.3; cursor: default; } .ds-circle:focus-visible { outline: 2px solid rgba(255,255,255,0.9); outline-offset: -2px; }"
+    },
+    {
+      "name": "Mood Chips",
+      "kind": "chip",
+      "refersTo": "chip",
+      "description": "8px-rounded veil chips; selected is white with black text. Web approximation of the SwiftUI view; SF Symbols drawn as plain SVG stand-ins.",
+      "html": "<div class=\"ds-chips\"><button class=\"ds-chip ds-chip--on\" aria-pressed=\"true\">휴식</button><button class=\"ds-chip\">운동</button><button class=\"ds-chip\">집중</button></div>",
+      "css": ".ds-chips { display: flex; gap: 8px; background: #121212; padding: 12px; } .ds-chip { font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; height: 34px; padding: 0 14px; border-radius: 8px; border: none; background: rgba(255,255,255,0.1); color: #fff; font-size: 14px; font-weight: 500; cursor: pointer; transition: background 0.12s, color 0.18s, transform 0.25s; } .ds-chip:hover { background: rgba(255,255,255,0.16); } .ds-chip:active { transform: scale(0.95); } .ds-chip--on, .ds-chip--on:hover { background: #fff; color: #000; } .ds-chip:focus-visible { outline: 2px solid rgba(255,255,255,0.9); outline-offset: -2px; outline-offset: 2px; }"
+    },
+    {
+      "name": "Sidebar Navigation",
+      "kind": "nav",
+      "refersTo": "nav-row",
+      "description": "44px nav rows; selected is a white-10% plate, hover a white-6% plate. Web approximation of the SwiftUI view; SF Symbols drawn as plain SVG stand-ins.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-row ds-nav-row--on\" href=\"#\"><span class=\"ds-nav-ico\"></span>홈</a><a class=\"ds-nav-row\" href=\"#\"><span class=\"ds-nav-ico\"></span>둘러보기</a><a class=\"ds-nav-row\" href=\"#\"><span class=\"ds-nav-ico\"></span>보관함</a><a class=\"ds-nav-row\" href=\"#\"><span class=\"ds-nav-ico\"></span>기록</a></nav>",
+      "css": ".ds-nav { font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; width: 224px; padding: 8px; background: #121212; border-radius: 12px; display: flex; flex-direction: column; gap: 2px; } .ds-nav-row { display: flex; align-items: center; gap: 16px; height: 44px; padding: 0 14px; border-radius: 8px; color: rgba(255,255,255,0.7); text-decoration: none; font-size: 15px; font-weight: 600; transition: background 0.12s, color 0.12s; } .ds-nav-ico { width: 18px; height: 18px; border-radius: 4px; border: 2px solid currentColor; box-sizing: border-box; margin: 0 3px; } .ds-nav-row:hover { background: rgba(255,255,255,0.06); color: #fff; } .ds-nav-row--on, .ds-nav-row--on:hover { background: rgba(255,255,255,0.1); color: #fff; } .ds-nav-row:focus-visible { outline: 2px solid rgba(255,255,255,0.9); outline-offset: -2px; }"
+    },
+    {
+      "name": "Media Card",
+      "kind": "card",
+      "refersTo": "media-card",
+      "description": "176px square-art card; on hover the plate lifts, the art dims and a red play button rises 8px. Web approximation of the SwiftUI view; SF Symbols drawn as plain SVG stand-ins.",
+      "html": "<div class=\"ds-card-wrap\"><a class=\"ds-card\" href=\"#\"><span class=\"ds-card-art\"><span class=\"ds-play\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4 2.5v11l9.5-5.5z\" fill=\"currentColor\"/></svg></span></span><span class=\"ds-card-title\">믹스 제목</span><span class=\"ds-card-sub\">믹스 · 설명</span></a></div>",
+      "css": ".ds-card-wrap { background: #121212; padding: 12px; } .ds-card { font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; display: flex; flex-direction: column; gap: 3px; width: 176px; padding: 10px; border-radius: 10px; text-decoration: none; transition: background 0.18s, transform 0.25s; } .ds-card-art { position: relative; display: block; width: 176px; height: 176px; margin-bottom: 7px; border-radius: 6px; background: rgba(255,255,255,0.07); box-shadow: inset 0 0 0 999px rgba(0,0,0,0); transition: box-shadow 0.32s; } .ds-card-title { color: #fff; font-size: 15px; font-weight: 600; } .ds-card-sub { color: rgba(255,255,255,0.7); font-size: 13px; } .ds-play { position: absolute; right: 10px; bottom: 10px; width: 42px; height: 42px; border-radius: 50%; display: grid; place-items: center; background: #FF0033; color: #fff; box-shadow: 0 6px 10px rgba(0,0,0,0.45); opacity: 0; transform: translateY(8px); transition: opacity 0.25s, transform 0.32s cubic-bezier(0.34,1.3,0.64,1); } .ds-card:hover, .ds-card:focus-visible { background: rgba(255,255,255,0.06); } .ds-card:hover .ds-card-art, .ds-card:focus-visible .ds-card-art { box-shadow: inset 0 0 0 999px rgba(0,0,0,0.22); } .ds-card:hover .ds-play, .ds-card:focus-visible .ds-play { opacity: 1; transform: none; } .ds-card:active { transform: scale(0.97); } .ds-card:focus-visible { outline: 2px solid rgba(255,255,255,0.9); outline-offset: -2px; } @media (prefers-reduced-motion: reduce) { .ds-play { transform: none; } }"
+    },
+    {
+      "name": "Song Row",
+      "kind": "custom",
+      "refersTo": "song-row",
+      "description": "60px song row with 48px thumbnail; hover lifts the row and veils the thumbnail with a play glyph. Web approximation of the SwiftUI view; SF Symbols drawn as plain SVG stand-ins.",
+      "html": "<div class=\"ds-rows\"><a class=\"ds-row\" href=\"#\"><span class=\"ds-row-thumb\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 16 16\" aria-hidden=\"true\"><path d=\"M4 2.5v11l9.5-5.5z\" fill=\"currentColor\"/></svg></span><span class=\"ds-row-text\"><span class=\"ds-row-title\">곡 제목</span><span class=\"ds-row-sub\">아티스트 · 앨범</span></span></a></div>",
+      "css": ".ds-rows { background: #121212; padding: 12px; } .ds-row { font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; display: flex; align-items: center; gap: 14px; width: 360px; height: 60px; padding: 0 8px; border-radius: 8px; text-decoration: none; transition: background 0.15s, transform 0.25s; } .ds-row-thumb { width: 48px; height: 48px; border-radius: 4px; background: rgba(255,255,255,0.07); display: grid; place-items: center; color: transparent; transition: background 0.15s, color 0.15s; } .ds-row-text { display: flex; flex-direction: column; gap: 3px; } .ds-row-title { color: #fff; font-size: 14px; font-weight: 600; } .ds-row-sub { color: rgba(255,255,255,0.7); font-size: 13px; } .ds-row:hover { background: rgba(255,255,255,0.06); } .ds-row:hover .ds-row-thumb { background: rgba(0,0,0,0.5); color: #fff; } .ds-row:active { transform: scale(0.985); } .ds-row:focus-visible { outline: 2px solid rgba(255,255,255,0.9); outline-offset: -2px; }"
+    },
+    {
+      "name": "Navigation Tiles",
+      "kind": "custom",
+      "refersTo": "navigation-tile",
+      "description": "Explore genre/mood tiles: YouTube's stripe colour as a translucent diagonal fill, or a veil tile when there is no colour. The sample tints are illustrative; real tints come from the API. Web approximation of the SwiftUI view; SF Symbols drawn as plain SVG stand-ins.",
+      "html": "<div class=\"ds-tiles\"><a class=\"ds-tile ds-tile--tint\" style=\"--tint: 200,40,60\" href=\"#\">사랑 노래</a><a class=\"ds-tile ds-tile--tint\" style=\"--tint: 90,60,200\" href=\"#\">잠잘 때</a><a class=\"ds-tile\" href=\"#\">차트</a></div>",
+      "css": ".ds-tiles { display: grid; grid-template-columns: repeat(3, 200px); gap: 12px; background: #121212; padding: 12px; } .ds-tile { font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; display: flex; align-items: center; height: 60px; padding: 0 16px; border-radius: 10px; color: #fff; text-decoration: none; font-size: 15px; font-weight: 700; background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); box-sizing: border-box; transition: background 0.15s, border-color 0.15s, transform 0.25s; } .ds-tile:hover { background: rgba(255,255,255,0.16); border-color: rgba(255,255,255,0.3); } .ds-tile--tint { background: linear-gradient(to bottom right, rgba(var(--tint),0.6), rgba(var(--tint),0.32)); border-color: rgba(255,255,255,0.08); } .ds-tile--tint:hover { background: linear-gradient(to bottom right, rgba(var(--tint),0.75), rgba(var(--tint),0.45)); border-color: rgba(255,255,255,0.18); } .ds-tile:active { transform: scale(0.96); } .ds-tile:focus-visible { outline: 2px solid rgba(255,255,255,0.9); outline-offset: -2px; }"
+    },
+    {
+      "name": "Shelf Header",
+      "kind": "custom",
+      "refersTo": "panel",
+      "description": "Shelf header: optional 56px round avatar, 28px bold title with the strapline below it, then 더보기 and the paging arrows on the right. Web approximation of the SwiftUI view; SF Symbols drawn as plain SVG stand-ins.",
+      "html": "<div class=\"ds-shelf\"><span class=\"ds-shelf-av\"></span><span class=\"ds-shelf-text\"><span class=\"ds-shelf-title\">다시 듣기</span><span class=\"ds-shelf-strap\">선반 부제</span></span><span class=\"ds-shelf-sp\"></span><button class=\"ds-shelf-pill\">더보기</button><button class=\"ds-shelf-arrow\" aria-label=\"다음\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 14 14\" aria-hidden=\"true\"><path d=\"M5 2.5 9.5 7 5 11.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button></div>",
+      "css": ".ds-shelf { font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; display: flex; align-items: center; gap: 14px; width: 640px; padding: 16px 32px; background: #121212; border-radius: 12px; } .ds-shelf-av { width: 56px; height: 56px; border-radius: 50%; background: rgba(255,255,255,0.07); } .ds-shelf-text { display: flex; flex-direction: column; gap: 2px; } .ds-shelf-title { color: #fff; font-size: 28px; font-weight: 700; letter-spacing: -0.4px; } .ds-shelf-strap { color: rgba(255,255,255,0.7); font-size: 14px; font-weight: 500; } .ds-shelf-sp { flex: 1; } .ds-shelf-pill { font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif; height: 32px; padding: 0 14px; border-radius: 9999px; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.2); font-size: 13px; font-weight: 600; cursor: pointer; } .ds-shelf-pill:hover, .ds-shelf-arrow:hover { background: rgba(255,255,255,0.1); } .ds-shelf-arrow { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: transparent; color: #fff; border: 1px solid rgba(255,255,255,0.2); cursor: pointer; } .ds-shelf-pill:focus-visible, .ds-shelf-arrow:focus-visible { outline: 2px solid rgba(255,255,255,0.9); outline-offset: -2px; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Native Listening Room",
+    "overview": "**Creative North Star: \"The Native Listening Room\"**\n\nThis is YouTube Music's desktop arrangement, rebuilt as a real Mac app. It keeps the familiar shelves, mood chips and sidebar sections, and it borrows Spotify's floating panels and hover craft. A near-black window ground holds two rounded panels with an 8px gutter between them. On top sits a single family of translucent whites: text at three opacities, fills for chips and selection, hairlines for outlined controls. The colour comes from the music: an ambient wash at the top of the main panel takes the page's background art and then the dominant colour of whatever artwork the pointer rests on. The one designed hue is YouTube red, and it appears only on the play affordance and the mark.\n\nThe density is a music browser's: large shelf titles, generous 44px gaps between shelves, 176px square cards in horizontal carousels that page with ‹ › arrows. The rejected look is the default SwiftUI app: no grey window toolbar, no system source-list sidebar, no plain stacked cards. Controls feel tactile. They press down slightly, hover states rise softly, and keyboard focus draws a white ring only when the keyboard is in use.\n\nNothing pretends. There is no playback, search or queue yet, so the system has no transport bar, scrubber or search field. Play buttons say exactly what they do: they open the item on music.youtube.com.",
+    "keyCharacteristics": [
+      "Two floating panels (#121212, 12px corners) on a #030303 ground, 8px apart.",
+      "One translucent-white tonal family for text, fills and lines; no grey hex ramp.",
+      "One accent (YouTube red), used only on the play button and the mark.",
+      "Colour from artwork: the ambient wash, and genre tiles filled with YouTube's own stripe colour.",
+      "SF Pro and SF Symbols throughout; heavy, tightly tracked display sizes.",
+      "Hover lifts, press shrinks, keyboard-only focus rings; Reduce Motion turns movement into crossfades."
+    ],
+    "rules": [
+      {
+        "name": "The One Red Rule",
+        "body": "Accent red appears only on the play affordance and the mark. Selection is white, focus is white, links are white.",
+        "section": "colors"
+      },
+      {
+        "name": "The Veil Rule",
+        "body": "Every neutral above the panel is pure white at an opacity (6, 7, 8, 10, 16, 20, 50, 70%). Never introduce an opaque grey hex for a fill, line or secondary text.",
+        "section": "colors"
+      },
+      {
+        "name": "The Music Paints Rule",
+        "body": "Colour beyond the neutrals comes from the content, not the palette: the wash from artwork, tiles from YouTube's stripe colour.",
+        "section": "colors"
+      },
+      {
+        "name": "The Strapline-Below Rule",
+        "body": "A shelf's strapline sits under its title in White 70, never above it as a small label. YouTube's web app puts it above; this build deliberately moves it below, so a shelf header is read title-first.",
+        "section": "typography"
+      },
+      {
+        "name": "The Heavy Head Rule",
+        "body": "Only page-level headings (greeting, page title) use heavy weight with −0.8 tracking. Shelf titles are bold with −0.4. Nothing smaller is tracked.",
+        "section": "typography"
+      },
+      {
+        "name": "The Full-Bleed Inset Rule",
+        "body": "Scrolling content runs to the panel edge and starts at the 32px content inset. Cards carry their own 10px hover inset, so their carousel is inset 22px; song rows carry 8px, so theirs is inset 24px. Art and text always line up with the 32px title edge.",
+        "section": "layout"
+      },
+      {
+        "name": "The Tone-Not-Shadow Rule",
+        "body": "Surfaces separate by tone. The only shadow belongs to the play button, because it sits on top of artwork.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Stripe-As-Fill Rule",
+        "body": "YouTube draws genre colour as a thin left stripe; this build uses it as the tile's whole fill, like Spotify's browse tiles. Keep the stripe colour as the fill, and keep it translucent so the white label stays legible.",
+        "section": "components"
+      },
+      {
+        "name": "The Keyboard-Only Ring Rule",
+        "body": "The system blue focus ring is turned off everywhere. In its place is a 2px white ring at 90%, drawn in the control's own shape (capsule, circle, 8px or 10px rectangle). It shows only after Tab or an arrow key, and a mouse click hides it again. This works like the web's `:focus-visible`. A keyboard-focused card shows the same lifted state as hover.",
+        "section": "components"
+      }
+    ],
+    "dos": [
+      "**Do** build every new surface on Panel Charcoal with 12px corners, inside the 8px gutter on Window Black.",
+      "**Do** take neutrals from the white-opacity ladder (Hover Wash, Raised Veil, Divider, Veil Fill, Veil Fill Hover, Hairline, White 50, White 70, White).",
+      "**Do** keep accent red to the play button and the mark.",
+      "**Do** put a shelf's strapline below its title in 14px medium White 70.",
+      "**Do** fill genre and mood tiles with YouTube's stripe colour as a translucent diagonal gradient.",
+      "**Do** give every interactive view PressableStyle and the keyboard-only white focus ring, and turn off the system focus effect.",
+      "**Do** derive ambient colour from artwork and fade it in, with a crossfade fallback for Reduce Motion.",
+      "**Do** use SF Symbols for icons and SF Pro for text."
+    ],
+    "donts": [
+      "**Don't** use accent red for selection, focus, links or chips; selection is white.",
+      "**Don't** show the system blue focus ring, or a focus ring during mouse use.",
+      "**Don't** add controls for features that do not exist (playback transport, search, queue), even disabled.",
+      "**Don't** add a small label above a shelf title; the strapline goes below.",
+      "**Don't** add shadows to panels, cards or tiles; the play button's lift is the only shadow.",
+      "**Don't** use the default SwiftUI look: grey window toolbar, system list sidebar, plain stacked cards.",
+      "**Don't** use YouTube's or Spotify's logos or wordmarks."
+    ]
+  }
+}

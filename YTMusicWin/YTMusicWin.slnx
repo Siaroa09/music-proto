@@ -1,0 +1,7 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/YTMusic.App/YTMusic.App.csproj" />
+    <Project Path="src/YTMusic.Core/YTMusic.Core.csproj" />
+    <Project Path="src/YTMusic.Probe/YTMusic.Probe.csproj" />
+  </Folder>
+</Solution>

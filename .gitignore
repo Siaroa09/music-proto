@@ -1,0 +1,17 @@
+# 빌드 결과물
+YTMusicProto/.build/
+YTMusicProto/build/
+YTMusicProto/.swiftpm/
+YTMusicWin/dist/
+**/bin/
+**/obj/
+.vs/
+*.user
+DerivedData/
+
+# 시스템
+.DS_Store
+
+# 받은 응답 덤프(개인 추천·보관함이 들어 있음)는 올리지 않는다
+ytm-dumps/
+*.dump.json

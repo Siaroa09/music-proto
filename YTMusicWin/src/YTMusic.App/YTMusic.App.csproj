@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Windows용 Music Proto. 화면은 XAML 없이 C# 코드로만 만든다 (Mac에서도 컴파일 검사가 되게). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <RootNamespace>YTMusic.App</RootNamespace>
+    <AssemblyName>MusicProto</AssemblyName>
+    <UseWinUI>true</UseWinUI>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- 설치 패키지(MSIX) 없이 exe로 바로 실행. Windows App SDK 런타임도 앱에 같이 넣는다. -->
+    <WindowsPackageType>None</WindowsPackageType>
+    <!-- Mac에서 컴파일 검사할 때는 끈다 (런타임을 넣는 단계가 Windows 전용 도구 mt.exe를 부른다) -->
+    <WindowsAppSDKSelfContained Condition="'$(OS)' == 'Windows_NT'">true</WindowsAppSDKSelfContained>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <!-- PC가 ARM이면 arm64, 아니면 x64 -->
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == '' and '$([System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture)' == 'Arm64'">win-arm64</RuntimeIdentifier>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <!-- Mac에서 컴파일 검사만 할 때: Windows 전용 도구(MakePri.exe)를 건너뛴다 -->
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AppxGeneratePriEnabled Condition="'$(OS)' != 'Windows_NT'">false</AppxGeneratePriEnabled>
+    <!-- exe·작업 표시줄 아이콘 (YTMusicProto/scripts/make-icon.swift가 Mac 아이콘과 같은 그림으로 만든다) -->
+    <ApplicationIcon>Assets\MusicProto.ico</ApplicationIcon>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- 창 제목 막대 아이콘(AppWindow.SetIcon)은 exe 옆 파일을 읽는다 -->
+    <Content Include="Assets\MusicProto.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\YTMusic.Core\YTMusic.Core.csproj" />
+  </ItemGroup>
+</Project>
