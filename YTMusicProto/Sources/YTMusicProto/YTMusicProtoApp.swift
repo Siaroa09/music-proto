@@ -19,6 +19,8 @@ struct YTMusicProtoApp: App {
         let player = PlayerModel(dataStore: auth.dataStore)
         _player = State(initialValue: player)
         SpaceToPlay.install { player.togglePlayPause() }
+        // 자동 업데이트: 켤 때 Sparkle을 시작한다 (하루에 한 번 GitHub의 appcast.xml 확인)
+        _ = AppUpdater.shared
     }
 
     var body: some Scene {
@@ -31,6 +33,7 @@ struct YTMusicProtoApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1360, height: 880)
         .commands {
+            UpdateCommands()
             PlayerCommands()
             ControlCommands(player: player)
             HelpCommands()

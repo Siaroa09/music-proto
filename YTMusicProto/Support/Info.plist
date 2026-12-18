@@ -2,33 +2,41 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleDevelopmentRegion</key>
-    <string>ko</string>
-    <key>CFBundleExecutable</key>
-    <string>YTMusicProto</string>
-    <key>CFBundleIdentifier</key>
-    <string>dev.local.YTMusicProto</string>
-    <key>CFBundleName</key>
-    <string>YT Music Proto</string>
-    <key>CFBundleDisplayName</key>
-    <string>YT Music Proto</string>
-    <key>CFBundleIconFile</key>
-    <string>AppIcon</string>
-    <key>CFBundlePackageType</key>
-    <string>APPL</string>
-    <key>CFBundleShortVersionString</key>
-    <string>0.1</string>
-    <key>CFBundleVersion</key>
-    <string>1</string>
-    <key>LSMinimumSystemVersion</key>
-    <string>14.0</string>
-    <key>LSApplicationCategoryType</key>
-    <string>public.app-category.music</string>
-    <key>NSHighResolutionCapable</key>
-    <true/>
-    <key>NSPrincipalClass</key>
-    <string>NSApplication</string>
+	<key>CFBundleDevelopmentRegion</key>
+	<string>ko</string>
+	<key>CFBundleDisplayName</key>
+	<string>YT Music Proto</string>
+	<key>CFBundleExecutable</key>
+	<string>YTMusicProto</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon</string>
+	<key>CFBundleIdentifier</key>
+	<string>dev.local.YTMusicProto</string>
+	<key>CFBundleName</key>
+	<string>YT Music Proto</string>
+	<key>CFBundlePackageType</key>
+	<string>APPL</string>
+	<key>CFBundleShortVersionString</key>
+	<string>0.2.0</string>
+	<key>CFBundleVersion</key>
+	<string>0.2.0</string>
+	<key>LSApplicationCategoryType</key>
+	<string>public.app-category.music</string>
+	<key>LSMinimumSystemVersion</key>
+	<string>14.0</string>
 	<key>NSAudioCaptureUsageDescription</key>
 	<string>이퀄라이저와 필터를 적용하려면 이 앱이 재생하는 소리를 받아 처리해야 해요. 다른 앱의 소리는 받지 않아요.</string>
+	<key>NSHighResolutionCapable</key>
+	<true/>
+	<key>NSPrincipalClass</key>
+	<string>NSApplication</string>
+	<key>SUEnableAutomaticChecks</key>
+	<true/>
+	<key>SUFeedURL</key>
+	<string>https://raw.githubusercontent.com/Siaroa09/music-proto/main/YTMusicProto/appcast.xml</string>
+	<key>SUPublicEDKey</key>
+	<string>BCoqGPfvvWXSvk4OCmrCww877gMI2weT7TdYKIgWAUQ=</string>
+	<key>SUScheduledCheckInterval</key>
+	<integer>86400</integer>
 </dict>
 </plist>
