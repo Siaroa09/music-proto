@@ -200,7 +200,7 @@ public sealed partial class SettingsWindow : Window
         var escape = new KeyboardAccelerator { Key = Windows.System.VirtualKey.Escape, ScopeOwner = null };
         escape.Invoked += (_, e) =>
         {
-            if (_dialogOpen || _autoHide.IsDropDownOpen || _presetBox.IsDropDownOpen || _taskbarSide.IsDropDownOpen) return;
+            if (_dialogOpen || _autoHide.IsDropDownOpen || _presetBox.IsDropDownOpen) return;
             e.Handled = true;
             Close();
         };
@@ -351,8 +351,9 @@ public sealed partial class SettingsWindow : Window
     // MARK: 작업 표시줄 · 트레이 (Mac의 노치 플레이어 · 메뉴 막대 플레이어 대신)
 
     private readonly ToggleSwitch _taskbarPlayer = NewSwitch("작업 표시줄 플레이어");
-    private readonly ComboBox _taskbarSide = new() { MinWidth = 160 };
     private readonly ToggleSwitch _trayIcon = NewSwitch("알림 영역 아이콘");
+    /// 위젯을 앱이 끄지 못했을 때만 보이는 안내 줄
+    private readonly Grid _widgetsNotice = new() { Visibility = Visibility.Collapsed };
 
     private UIElement BuildShell()
     {
@@ -360,32 +361,34 @@ public sealed partial class SettingsWindow : Window
         {
             if (!_syncing && _taskbarPlayer.IsOn != AppSettings.TaskbarPlayer) AppSettings.TaskbarPlayer = _taskbarPlayer.IsOn;
         };
-        _taskbarSide.Items.Add(new ComboBoxItem { Content = "알림 영역 옆 (오른쪽)", Tag = "right" });
-        _taskbarSide.Items.Add(new ComboBoxItem { Content = "왼쪽 끝", Tag = "left" });
-        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(_taskbarSide, "작업 표시줄 플레이어 자리");
-        _taskbarSide.SelectionChanged += (_, _) =>
-        {
-            if (!_syncing && _taskbarSide.SelectedItem is ComboBoxItem { Tag: string side } && side != AppSettings.TaskbarPlayerSide)
-                AppSettings.TaskbarPlayerSide = side;
-        };
+        _taskbarPlayer.IsEnabled = TaskbarPlayer.IsSupported;
         _trayIcon.Toggled += (_, _) =>
         {
             if (!_syncing && _trayIcon.IsOn != AppSettings.TrayIcon) AppSettings.TrayIcon = _trayIcon.IsOn;
         };
+        // Windows가 위젯 끄기를 막았을 때: 직접 끄는 곳을 열어 준다
+        var openTaskbarSettings = new HyperlinkButton { Content = "작업 표시줄 설정 열기" };
+        openTaskbarSettings.Click += (_, _) => _ = Windows.System.Launcher.LaunchUriAsync(new Uri("ms-settings:taskbar"));
+        _widgetsNotice.Children.Clear();
+        var noticeRow = Row(Label("위젯(날씨)을 끄지 못했어요. 작업 표시줄 설정에서 위젯을 끄면 플레이어가 왼쪽 끝으로 가요."), openTaskbarSettings);
+        _widgetsNotice.Children.Add(noticeRow);
+        var playerLabel = TaskbarPlayer.IsSupported ? "작업 표시줄 플레이어" : "작업 표시줄 플레이어 (Windows 11 전용)";
         return Section("작업 표시줄", Card(
-                Row(Label("작업 표시줄 플레이어"), _taskbarPlayer),
-                Row(Label("자리"), _taskbarSide),
+                Row(Label(playerLabel), _taskbarPlayer),
+                _widgetsNotice,
                 Row(Label("알림 영역(트레이) 아이콘"), _trayIcon)),
-            Footnote("작업 표시줄 플레이어는 곡이 있을 때 작업 표시줄 한쪽에 붙어서 지금 곡과 이전·재생·다음을 보여 줘요. 누르면 앱이 열려요. 트레이 아이콘을 누르면 작은 플레이어가, 오른쪽 클릭하면 메뉴가 나와요."));
+            Footnote(TaskbarPlayer.IsSupported
+                ? "작업 표시줄 플레이어는 곡이 있을 때 작업 표시줄에 붙어서 지금 곡과 이전·재생·다음을 보여 줘요. 누르면 앱이 열려요. "
+                  + "작업 표시줄이 가운데 정렬이면 왼쪽 끝에, 왼쪽 정렬이면 오른쪽 끝(시계 옆)에 놓여요. 가운데 정렬일 때 왼쪽 끝의 위젯(날씨)은 처음 한 번 꺼요(플레이어를 끄면 다시 켜요). "
+                  + "트레이 아이콘을 누르면 작은 플레이어가, 오른쪽 클릭하면 메뉴가 나와요."
+                : "작업 표시줄 플레이어는 Windows 11 작업 표시줄에서만 써요. 트레이 아이콘을 누르면 작은 플레이어가, 오른쪽 클릭하면 메뉴가 나와요."));
     }
 
     private void RefreshShell()
     {
-        if (_taskbarPlayer.IsOn != AppSettings.TaskbarPlayer) _taskbarPlayer.IsOn = AppSettings.TaskbarPlayer;
-        var side = AppSettings.TaskbarPlayerSide == "left" ? "left" : "right";
-        var item = _taskbarSide.Items.OfType<ComboBoxItem>().FirstOrDefault(i => i.Tag as string == side);
-        if (!ReferenceEquals(_taskbarSide.SelectedItem, item)) _taskbarSide.SelectedItem = item;
-        _taskbarSide.IsEnabled = AppSettings.TaskbarPlayer;
+        var playerOn = AppSettings.TaskbarPlayer && TaskbarPlayer.IsSupported;
+        if (_taskbarPlayer.IsOn != playerOn) _taskbarPlayer.IsOn = playerOn;
+        _widgetsNotice.Visibility = playerOn && AppSettings.TaskbarWidgets == "blocked" ? Visibility.Visible : Visibility.Collapsed;
         if (_trayIcon.IsOn != AppSettings.TrayIcon) _trayIcon.IsOn = AppSettings.TrayIcon;
     }
 

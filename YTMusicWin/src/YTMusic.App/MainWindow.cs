@@ -206,6 +206,9 @@ public sealed class MainWindow : Window
     /// <summary>WebView2 환경 → 숨은 엔진 → 저장된 쿠키로 로그인 상태 확인 → 첫 페이지</summary>
     private async Task StartAsync()
     {
+        // 자동 업데이트: 켤 때 한 번 확인해서, 새 버전이 있으면 뒤에서 받아 둔다 (다음에 켤 때 적용).
+        // 맨 먼저 시작한다: WebView2·로그인·첫 페이지가 실패해도 고친 새 버전은 받을 수 있게.
+        _ = AppUpdates.CheckAsync(userInitiated: false);
         try
         {
             var environment = await Session.EnvironmentAsync();
@@ -213,8 +216,10 @@ public sealed class MainWindow : Window
             // API 요청도 WebView2와 같은 브라우저로 보이게
             InnerTubeClient.UserAgent = _web.Core!.Settings.UserAgent;
             await UseCredentialsAsync(await Session.ReadCredentialsAsync(_web.Core!));
-            // 자동 업데이트: 켤 때 한 번 확인해서, 새 버전이 있으면 뒤에서 받아 둔다 (다음에 켤 때 적용)
-            _ = AppUpdates.CheckAsync(userInitiated: false);
+            // 자동 시험용(GitHub Actions): 환경 변수 MUSICPROTO_TEST_PLAY에 곡 id가 있으면 켜자마자 그 곡을 튼다.
+            // 재생·작업 표시줄 플레이어를 사람 손 없이 확인하려고 둔다. 평소에는 이 변수가 없어서 아무 일도 안 한다.
+            if (Environment.GetEnvironmentVariable("MUSICPROTO_TEST_PLAY") is { Length: > 0 } testVideoId)
+                _ = _player.PlayAsync(new PlayTarget(VideoId: testVideoId));
         }
         catch (Exception error)
         {

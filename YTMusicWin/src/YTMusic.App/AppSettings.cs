@@ -51,8 +51,11 @@ public static class AppSettings
 
     /// <summary>작업 표시줄 한쪽에 붙는 미니 플레이어</summary>
     public static bool TaskbarPlayer { get => Bool("taskbarPlayer", true); set => Set("taskbarPlayer", value); }
-    /// <summary>작업 표시줄 플레이어 자리: "right"(알림 영역 바로 왼쪽) / "left"(왼쪽 끝)</summary>
-    public static string TaskbarPlayerSide { get => String("taskbarPlayerSide", "right"); set => Set("taskbarPlayerSide", value); }
+    /// <summary>
+    /// 가운데 정렬 작업 표시줄의 위젯(날씨) 단추를 작업 표시줄 플레이어 자리 때문에 건드린 기록:
+    /// ""(아직) / "trying"(끄는 중) / "hidden"(앱이 껐다. 플레이어를 끄면 다시 켠다) / "blocked"(Windows가 막았다)
+    /// </summary>
+    public static string TaskbarWidgets { get => String("taskbarWidgets", ""); set => Set("taskbarWidgets", value); }
     /// <summary>알림 영역(트레이) 아이콘: 누르면 작은 플레이어, 오른쪽 클릭하면 메뉴</summary>
     public static bool TrayIcon { get => Bool("trayIcon", true); set => Set("trayIcon", value); }
 

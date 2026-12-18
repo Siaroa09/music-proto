@@ -570,7 +570,7 @@ public static class TrayIcon
             Title = "Music Proto 미니 플레이어";
             _hwnd = ShellInterop.MakeFloatingPanel(this, activates: true);
             // 열려 있는 동안은 늘 활성 창이라 기본 아크릴로 충분하다
-            var backdrop = ShellInterop.TryCreateAcrylic(alwaysActive: false);
+            var backdrop = ShellInterop.TryCreateAcrylic();
             if (backdrop != null) SystemBackdrop = backdrop;
 
             _previous = Ui.CircleButton(Glyph.Previous, "이전 곡", 36, player.Previous);

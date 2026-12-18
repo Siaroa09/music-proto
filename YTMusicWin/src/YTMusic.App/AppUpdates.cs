@@ -91,6 +91,7 @@ public static class AppUpdates
         catch (Exception error)
         {
             Status = $"업데이트를 확인하지 못했어요: {error.Message}";
+            CrashLog.Write("업데이트 확인", error);
         }
         finally
         {
