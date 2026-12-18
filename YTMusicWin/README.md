@@ -6,9 +6,15 @@ Mac 버전(`YTMusicProto`, SwiftUI)과 같은 YouTube Music 클라이언트의 W
 - 개인화 데이터는 Mac 버전과 같은 비공식 InnerTube API(`music.youtube.com/youtubei/v1/…`)로 받아요. 로그인 쿠키로 SAPISIDHASH를 만들어요.
 - 소리는 숨은 WebView2에 띄운 music.youtube.com 플레이어가 내요. 앱은 곡 싣기·재생·일시정지·이동만 시켜요.
 
-## 지금 단계: Mac 기능 옮김 (2026-12-18, Windows에서 확인 필요)
+## 지금 단계: Mac 기능 옮김 (2026-12-18), Windows에서 켜짐 확인 (2026-12-19)
 
-**Windows에서는 아직 한 번도 실행해 보지 않았어요.** 이 Mac에서 할 수 있는 건 두 가지뿐이었어요.
+**v0.2.0은 Windows에서 켜자마자 꺼졌어요.** GitHub Actions의 Windows 컴퓨터(Windows Server 2025)에서 직접 켜 보고 원인 두 가지를 찾아 고쳤어요(v0.2.1).
+- 리소스 색인 `MusicProto.pri`가 빌드 결과에 빠져서 WinUI가 기본 컨트롤 모양(`themeresources.xaml`)을 못 찾았어요 → csproj에 `EnableMsixTooling`.
+- 직접 그리는 아이콘의 경로 문자열을 `PathGeometry.Figures`에 넣어 읽었는데 WinUI는 그걸 못 읽어요 → `PathIcon.Data`로 읽어요.
+- 그 Windows 컴퓨터에서 확인한 것: 설치 파일을 켜면 바탕화면·시작 메뉴에 "Music Proto" 바로 가기가 생기고 앱이 저절로 켜져요. 비로그인 홈(선반·카드·사진)이 그려지고, v0.2.0이 깔린 PC에서도 새 설치 파일로 업데이트돼요. 로그인·소리·작업 표시줄 플레이어는 아직 실제 PC에서 확인해야 해요.
+- 시작하다 문제가 생기면 이제 알림 상자로 이유를 보여 주고 `%APPDATA%\MusicProto\logs\error.log`에 자세히 남겨요(예전에는 아무 말 없이 꺼졌어요).
+
+그 전까지 이 Mac에서 한 확인은 이랬어요.
 - `YTMusic.Core`(요청·파싱·가사 찾기)는 Mac에서 실제로 돌려 Swift 버전과 결과를 한 글자까지 비교했어요(아래 "핵심 로직 검증").
 - 화면(`YTMusic.App`)은 컴파일 검사만 했어요.
 - 따로 돌려 본 조각: 페이지에 심는 스크립트(가짜 플레이어로 볼륨·속도 되돌리기, 미디어 키, 영상 모드), 설정 파일 저장→다시 읽기(이 Mac에서 `AppSettings.cs`만 콘솔로 돌림), 선반 ‹ › 넘김 계산, 아이콘 16~48px 모양.
@@ -90,14 +96,18 @@ dotnet run
 
 PC가 ARM이면 자동으로 `win-arm64`, 아니면 `win-x64`로 빌드해요.
 
-로그인 쿠키는 `%LOCALAPPDATA%\MusicProto\WebView2`에 남아서 껐다 켜도 로그인이 유지돼요. 로그아웃하면 지워져요.
-설정(볼륨·반복·재생 속도·가사 스위치 등)은 `%LOCALAPPDATA%\MusicProto\settings.json`에 있어요. 지우면 처음 값으로 돌아가요.
+로그인 쿠키는 `%APPDATA%\MusicProto\WebView2`에 남아서 껐다 켜도 로그인이 유지돼요. 로그아웃하면 지워져요.
+설정(볼륨·반복·재생 속도·가사 스위치 등)은 `%APPDATA%\MusicProto\settings.json`에 있어요. 지우면 처음 값으로 돌아가요.
+처리 못 한 오류는 `%APPDATA%\MusicProto\logs\error.log`에 남아요.
+`%LOCALAPPDATA%\MusicProto`는 설치 프로그램(Velopack)이 앱을 까는 자리라 데이터를 두지 않아요. 거기에 다른 파일이 먼저 있으면 설치 프로그램이 멈췄어요.
 
-## 설치와 자동 업데이트 (2026-12-18)
+## 설치와 자동 업데이트 (2026-12-18, 2026-12-19 고침)
 
 - [릴리스](https://github.com/Siaroa09/music-proto/releases/latest)의 **`MusicProto-win-Setup.exe`**로 설치해요. GitHub Actions가 진짜 Windows에서 .NET·Windows App SDK 런타임까지 넣어 빌드한 거라 따로 설치할 게 없어요(WebView2 런타임만). 서명하지 않은 exe라서 "Windows의 PC 보호" 창이 뜨면 "추가 정보 → 실행".
+- 설치 파일을 켜면 묻는 것 없이 `%LOCALAPPDATA%\MusicProto`에 깔고, **바탕화면과 시작 메뉴에 "Music Proto" 바로 가기**를 만든 뒤 **앱을 바로 켜요**.
+- 이미 깔려 있으면 "Music Proto is already installed … update?" 창이 떠요 → **Update**. v0.2.0은 켜지지도 않아서 스스로 업데이트할 수 없으니, v0.2.0을 깐 PC는 새 설치 파일을 한 번 받아서 이렇게 덮어 주세요.
 - **자동 업데이트(Velopack):** 설치한 앱은 켤 때 GitHub 릴리스를 확인해서 새 버전을 뒤에서 받아 두고, 다음에 켤 때 바꿔요. 받아 두면 본문 아래에 "지금 다시 시작" 알림이 떠요. 설정 › 일반 › 버전에 지금 버전과 "업데이트 확인"이 있어요. `MusicProto-win-Portable.zip`(설치 없이 풀어 쓰는 판)이나 개발 중 실행은 업데이트하지 않아요.
-- **빌드 흐름(`.github/workflows/windows.yml`):** main에 Windows 코드가 올라오면 Windows에서 빌드만 해서 깨지지 않았는지 봐요(결과는 Actions 아티팩트). 릴리스가 발행되면 그 태그 버전으로 빌드해 `vpk pack`으로 설치 파일·전체/차이 패키지·`releases.win.json`을 만들어 그 릴리스에 붙여요.
+- **빌드 흐름(`.github/workflows/windows.yml`):** main에 Windows 코드가 올라오면 Windows에서 빌드해서, `MusicProto.pri`가 있는지와 앱을 실제로 켰을 때 "Music Proto" 창이 뜨는지(`scripts/smoke-test.ps1`) 봐요. 안 뜨면 실패하고 릴리스에도 붙이지 않아요(결과·화면 사진은 Actions 아티팩트). 릴리스가 발행되면 그 태그 버전으로 빌드해 `vpk pack`으로 설치 파일·전체/차이 패키지·`releases.win.json`을 만들어 그 릴리스에 붙여요.
 - 확인함: GitHub Actions(Windows)에서 런타임 포함 빌드가 성공했고(main 푸시, v0.2.0 릴리스 둘 다), v0.2.0 릴리스에 `MusicProto-win-Setup.exe`(약 100MB)·`MusicProto-0.2.0-full.nupkg`·`MusicProto-win-Portable.zip`·`releases.win.json`(버전 0.2.0)이 붙었어요. **설치·실행·업데이트 자체는 Windows에서 아직 해 보지 않았어요.**
 - 예전 `v0.1.0-win-preview`(Mac에서 만든 zip)는 Windows App Runtime을 따로 깔아야 하는 판이라, 이제는 v0.2.0 설치 파일을 쓰면 돼요.
 
@@ -114,7 +124,7 @@ cd YTMusicWin
 - .NET 런타임과 Windows App SDK 런타임을 함께 넣어서, 다른 PC에 폴더째 옮겨도 따로 설치할 게 없어요(WebView2 런타임만 있으면 돼요. Windows 11에는 있어요).
 - 준비물: .NET 10 SDK.
 
-**이 Mac에서 만든 것 (2026-12-18):** `dist/MusicProto-win-x64-mac-build.zip` (x64, 46MB)
+**이 Mac에서 만든 것 (2026-12-18, 쓰지 마세요):** `dist/MusicProto-win-x64-mac-build.zip` (x64, 46MB). `MusicProto.pri`가 없어서 켜자마자 꺼져요.
 - .NET 런타임은 들어 있지만, Windows App SDK를 넣는 단계와 리소스 파일(`resources.pri`)을 만드는 단계는 Windows 전용 도구라 건너뛰었어요.
 - 그래서 실행하려면 그 PC에 **Windows App Runtime 1.8**(x64)을 먼저 설치해야 해요(Microsoft의 Windows App SDK 다운로드 페이지).
 - 그래도 시작하자마자 꺼지면 `resources.pri`가 없어서일 수 있어요. 그때는 위의 `build-exe.ps1`로 Windows에서 만들어 주세요.
@@ -162,7 +172,8 @@ cmp swift.txt cs.txt
 | `src/YTMusic.App/BrowseView.cs` | 페이지 화면: 머리, 칩, 선반, 카드, 곡 행, 곡 표, 아티스트 배너 |
 | `src/YTMusic.App/PlayerBar.cs` | 아래 재생 막대 (영상·가사·재생목록·집중 모드 버튼, 볼륨) |
 | `src/YTMusic.App/PlayerController.Extras.cs` | 가사 불러오기(LRCLIB → 지니 → YouTube), 잠자기 타이머, 오른쪽 패널·영상 보기 상태 |
-| `src/YTMusic.App/AppSettings.cs` | 설정 값 (`%LOCALAPPDATA%\MusicProto\settings.json`) |
+| `src/YTMusic.App/AppSettings.cs` | 설정 값 (`%APPDATA%\MusicProto\settings.json`) |
+| `src/YTMusic.App/CrashLog.cs` | 데이터 폴더 자리, 오류 기록(`logs\error.log`), 시작하다 죽으면 알림 상자 |
 | `src/YTMusic.App/QueuePanel.cs`, `LyricsView.cs` | 오른쪽 패널: 다음 트랙, 노래에 맞춰 넘어가는 가사 |
 | `src/YTMusic.App/SearchBox.cs` | 위 막대 검색창과 추천 |
 | `src/YTMusic.App/PlaylistSection.cs` | 사이드바 보관함 재생목록 (찾기·정렬) |
@@ -176,6 +187,7 @@ cmp swift.txt cs.txt
 | `src/YTMusic.App/TaskbarPlayer.cs` | 작업 표시줄 플레이어 |
 | `src/YTMusic.App/TrayIcon.cs` | 알림 영역 아이콘과 작은 플레이어·메뉴 |
 | `scripts/build-exe.ps1` | Windows에서 exe·zip 만들기 (런타임 포함) |
+| `scripts/smoke-test.ps1` | 앱을 켜서 창이 뜨는지 보고 화면 사진·오류 기록·이벤트 로그를 남김 (GitHub Actions에서 씀) |
 | `src/YTMusic.App/AppUpdates.cs` | 자동 업데이트 (Velopack, GitHub 릴리스) |
 | `../.github/workflows/windows.yml` | GitHub Actions: Windows 빌드, 릴리스 때 Velopack 묶음 |
 

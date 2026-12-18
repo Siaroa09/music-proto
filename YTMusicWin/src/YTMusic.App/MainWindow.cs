@@ -150,8 +150,11 @@ public sealed class MainWindow : Window
         AddShortcuts();
         _player.Changed += OnPlayerChanged;
         // Mac의 노치 플레이어 → 작업 표시줄 플레이어, 메뉴 막대 플레이어 → 알림 영역 아이콘 (설정에서 켜고 끔)
-        TaskbarPlayer.Install(_player, ShowFromShell, ToggleFocus);
-        TrayIcon.Install(_player, ShowFromShell, ToggleFocus, () => OpenSettings());
+        // 작업 표시줄 플레이어·트레이 아이콘은 덤이라, 실패해도 메인 창은 뜨게 한다
+        try { TaskbarPlayer.Install(_player, ShowFromShell, ToggleFocus); }
+        catch (Exception error) { CrashLog.Write("작업 표시줄 플레이어", error); }
+        try { TrayIcon.Install(_player, ShowFromShell, ToggleFocus, () => OpenSettings()); }
+        catch (Exception error) { CrashLog.Write("트레이 아이콘", error); }
         _root.Loaded += (_, _) => ApplyMinimumSize();
         // 메인 창을 닫으면 다른 창도 닫는다 (WinUI 앱은 마지막 창이 닫혀야 끝난다)
         Closed += (_, _) =>
@@ -171,7 +174,14 @@ public sealed class MainWindow : Window
     internal static void TrySetIcon(AppWindow window)
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Assets", "MusicProto.ico");
-        if (File.Exists(path)) window.SetIcon(path);
+        try
+        {
+            if (File.Exists(path)) window.SetIcon(path);
+        }
+        catch (Exception error)
+        {
+            CrashLog.Write("창 아이콘", error);
+        }
     }
 
     /// <summary>창은 1040×640(본문 기준)보다 작아지지 않는다. 최소 크기는 실제 화소라서 화면 배율을 곱한다.</summary>

@@ -76,18 +76,17 @@ public static class Icons
     public static PathIcon Get(string name, double size = 16, Brush? brush = null)
     {
         var (data, evenOdd) = Paths.TryGetValue(name, out var found) ? found : Paths[Names.None];
-        var geometry = (PathGeometry)XamlReader.Load(
-            $"<PathGeometry xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' FillRule='{(evenOdd ? "EvenOdd" : "Nonzero")}' Figures='{data.Trim()}'/>");
-        geometry.Transform = new ScaleTransform { ScaleX = size / 24, ScaleY = size / 24 };
-        return new PathIcon
-        {
-            Data = geometry,
-            Width = size,
-            Height = size,
-            Foreground = brush ?? Theme.TextPrimary,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+        // 경로 문자열은 Geometry 형식 속성(PathIcon.Data)에서만 읽힌다. PathGeometry.Figures에 넣으면 WinUI가 못 읽고 죽는다.
+        // 맨 앞 F0 = EvenOdd(구멍 뚫기), F1 = Nonzero
+        var icon = (PathIcon)XamlReader.Load(
+            $"<PathIcon xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Data='{(evenOdd ? "F0" : "F1")} {data.Trim()}'/>");
+        icon.Data.Transform = new ScaleTransform { ScaleX = size / 24, ScaleY = size / 24 };
+        icon.Width = size;
+        icon.Height = size;
+        icon.Foreground = brush ?? Theme.TextPrimary;
+        icon.HorizontalAlignment = HorizontalAlignment.Center;
+        icon.VerticalAlignment = VerticalAlignment.Center;
+        return icon;
     }
 
     /// <summary>볼륨에 맞는 스피커 아이콘 (0이면 음소거 모양)</summary>

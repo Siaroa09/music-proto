@@ -7,13 +7,12 @@ namespace YTMusic.App;
 
 /// 로그인 세션: 로그인 창과 숨은 재생 엔진이 함께 쓰는 WebView2 환경 하나와, 거기서 꺼낸 쿠키.
 ///
-/// - 사용자 데이터 폴더(`%LOCALAPPDATA%\MusicProto\WebView2`)에 쿠키가 남아서 껐다 켜도 로그인이 유지된다.
+/// - 사용자 데이터 폴더(`%APPDATA%\MusicProto\WebView2`)에 쿠키가 남아서 껐다 켜도 로그인이 유지된다.
 /// - 자동 재생 제한을 끄는 옵션은 환경을 만들 때만 줄 수 있어서, 두 웹뷰가 같은 환경을 공유한다.
 /// - User-Agent는 WebView2 기본값을 그대로 쓰고, API 요청(HttpClient)에도 같은 값을 넣는다.
 public static class Session
 {
-    public static string UserDataFolder { get; } =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MusicProto", "WebView2");
+    public static string UserDataFolder { get; } = Path.Combine(AppPaths.Data, "WebView2");
 
     private static Task<CoreWebView2Environment>? _environment;
 

@@ -20,16 +20,27 @@ public sealed partial class App : Application, IXamlMetadataProvider
         RequestedTheme = ApplicationTheme.Dark;
         UnhandledException += (_, e) =>
         {
-            System.Diagnostics.Debug.WriteLine($"처리 못 한 오류: {e.Exception}");
+            // 창이 뜨기 전 오류는 삼키면 창 없는 프로세스만 남는다 → 알리고 끝낸다
+            if (CrashLog.Starting) CrashLog.Fatal($"창을 여는 중: {e.Message}", e.Exception);
+            CrashLog.Write($"처리 못 한 오류: {e.Message}", e.Exception);
             e.Handled = true;
         };
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        Resources.MergedDictionaries.Add(new XamlControlsResources());
-        _window = new MainWindow();
-        _window.Activate();
+        try
+        {
+            Resources.MergedDictionaries.Add(new XamlControlsResources());
+            _window = new MainWindow();
+            _window.Activate();
+            // 첫 배치·그리기까지 끝난 뒤부터는 오류가 나도 창은 살아 있으니 기록만 한다
+            _window.DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () => CrashLog.Starting = false);
+        }
+        catch (Exception error)
+        {
+            CrashLog.Fatal("창을 여는 중", error);
+        }
     }
 
     public IXamlType GetXamlType(Type type) => _provider.GetXamlType(type);

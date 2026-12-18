@@ -6,12 +6,11 @@ namespace YTMusic.App;
 
 /// <summary>
 /// 설정 값 (Mac 버전 AppSettings.swift + UserDefaults). 설치 패키지 없이 도는 앱이라 ApplicationData는 쓸 수 없어서
-/// <c>%LOCALAPPDATA%\MusicProto\settings.json</c>에 JSON으로 둔다. 바꾸면 0.3초 뒤 한 번에 저장한다(볼륨 끌기처럼 자주 바뀌는 값).
+/// <c>%APPDATA%\MusicProto\settings.json</c>에 JSON으로 둔다. 바꾸면 0.3초 뒤 한 번에 저장한다(볼륨 끌기처럼 자주 바뀌는 값).
 /// </summary>
 public static class AppSettings
 {
-    public static readonly string Folder =
-        Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MusicProto");
+    public static readonly string Folder = AppPaths.Data;
     private static readonly string FilePath = Path.Combine(Folder, "settings.json");
     private static readonly object Gate = new();
     private static readonly JsonObject Values = Load();
