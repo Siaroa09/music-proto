@@ -9,6 +9,9 @@ public static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        // 자동 업데이트(Velopack): 맨 먼저 불러야 한다. 설치·업데이트·제거 때 Velopack이 이 exe를 특별한 인자로 부르면
+        // 여기서 처리하고 끝나고, 받아 둔 새 버전이 있으면 적용한 뒤 새 버전으로 다시 켠다.
+        Velopack.VelopackApp.Build().SetAutoApplyOnStartup(true).Run();
         WinRT.ComWrappersSupport.InitializeComWrappers();
         Application.Start(callbackParams =>
         {

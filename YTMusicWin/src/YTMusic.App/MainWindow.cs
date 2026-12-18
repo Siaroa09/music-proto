@@ -42,6 +42,17 @@ public sealed class MainWindow : Window
     private AccountInfo? _account;
     private readonly SettingsHost _settingsHost;
     private bool _panelOverlays;
+    /// <summary>새 버전을 받아 뒀을 때 본문 아래에 뜨는 알림</summary>
+    private readonly InfoBar _updateBar = new()
+    {
+        Title = "새 버전",
+        IsClosable = true,
+        Severity = InfoBarSeverity.Informational,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        VerticalAlignment = VerticalAlignment.Bottom,
+        Margin = new Thickness(0, 0, 0, 16),
+        MaxWidth = 520,
+    };
     private string? _videoArtFor;
 
     public MainWindow()
@@ -115,6 +126,12 @@ public sealed class MainWindow : Window
         _main.Children.Add(_pageHost);
         BuildVideoStage();
         _main.Children.Add(_videoStage);
+        var restart = new Button { Content = "지금 다시 시작" };
+        restart.Click += (_, _) => AppUpdates.RestartNow();
+        _updateBar.ActionButton = restart;
+        Canvas.SetZIndex(_updateBar, 10);
+        _main.Children.Add(_updateBar);
+        AppUpdates.Changed += ShowUpdateBar;
         _body.Children.Add(_main);
         _body.SizeChanged += (_, _) => LayoutPanel();
 
@@ -186,6 +203,8 @@ public sealed class MainWindow : Window
             // API 요청도 WebView2와 같은 브라우저로 보이게
             InnerTubeClient.UserAgent = _web.Core!.Settings.UserAgent;
             await UseCredentialsAsync(await Session.ReadCredentialsAsync(_web.Core!));
+            // 자동 업데이트: 켤 때 한 번 확인해서, 새 버전이 있으면 뒤에서 받아 둔다 (다음에 켤 때 적용)
+            _ = AppUpdates.CheckAsync(userInitiated: false);
         }
         catch (Exception error)
         {
@@ -679,6 +698,18 @@ public sealed class MainWindow : Window
     }
 
     // MARK: Windows
+
+    private void ShowUpdateBar()
+    {
+        if (!DispatcherQueue.HasThreadAccess)
+        {
+            DispatcherQueue.TryEnqueue(ShowUpdateBar);
+            return;
+        }
+        if (AppUpdates.PendingVersion is not { } version || _updateBar.IsOpen) return;
+        _updateBar.Message = $"{version}을 받아 뒀어요. 다시 켜면 바뀌어요.";
+        _updateBar.IsOpen = true;
+    }
 
     /// <summary>작업 표시줄 플레이어·트레이에서 "앱 열기": 최소화돼 있으면 되돌리고 앞으로 가져온다</summary>
     private void ShowFromShell()

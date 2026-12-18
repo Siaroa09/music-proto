@@ -317,7 +317,35 @@ public sealed partial class SettingsWindow : Window
         var page = Page();
         page.Children.Add(BuildShell());
         page.Children.Add(Section("계정", card, null));
+        page.Children.Add(BuildVersion());
         return page;
+    }
+
+    // MARK: 버전 · 자동 업데이트
+
+    private readonly TextBlock _updateStatus = Footnote("");
+
+    private UIElement BuildVersion()
+    {
+        var check = new Button { Content = "업데이트 확인" };
+        check.Click += (_, _) => _ = AppUpdates.CheckAsync(userInitiated: true);
+        var restart = new Button { Content = "지금 다시 시작", Visibility = Visibility.Collapsed };
+        restart.Click += (_, _) => AppUpdates.RestartNow();
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { restart, check } };
+        void Refresh()
+        {
+            _updateStatus.Text = AppUpdates.Status.Length > 0 ? AppUpdates.Status : "켤 때마다 GitHub 릴리스에서 새 버전을 확인하고, 있으면 받아 뒀다가 다음에 켤 때 바꿔요.";
+            restart.Visibility = AppUpdates.PendingVersion != null ? Visibility.Visible : Visibility.Collapsed;
+        }
+        void OnChanged()
+        {
+            if (_closed) return;
+            if (_dispatcher.HasThreadAccess) Refresh(); else _dispatcher.TryEnqueue(Refresh);
+        }
+        AppUpdates.Changed += OnChanged;
+        Closed += (_, _) => AppUpdates.Changed -= OnChanged;
+        Refresh();
+        return Section("버전", Card(Row(Label($"Music Proto {AppUpdates.CurrentVersion}"), buttons)), _updateStatus);
     }
 
     // MARK: 작업 표시줄 · 트레이 (Mac의 노치 플레이어 · 메뉴 막대 플레이어 대신)

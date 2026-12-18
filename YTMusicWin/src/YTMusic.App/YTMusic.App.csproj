@@ -5,6 +5,8 @@
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>YTMusic.App</RootNamespace>
+    <!-- 앱 버전 (GitHub Actions가 릴리스 태그 vX.Y.Z로 덮어쓴다) -->
+    <Version>0.2.0</Version>
     <AssemblyName>MusicProto</AssemblyName>
     <UseWinUI>true</UseWinUI>
     <Nullable>enable</Nullable>
@@ -29,6 +31,7 @@
   </ItemGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.260921001" />
+    <PackageReference Include="Velopack" Version="1.2.161" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\YTMusic.Core\YTMusic.Core.csproj" />

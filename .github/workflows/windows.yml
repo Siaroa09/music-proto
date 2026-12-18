@@ -1,0 +1,91 @@
+# Windows판 빌드·릴리스 (GitHub의 Windows 컴퓨터에서)
+# - main에 Windows 코드가 올라오면: 런타임까지 넣어 빌드만 해서 깨지지 않았는지 본다 (결과는 아티팩트로).
+# - 릴리스를 발행하면(태그 vX.Y.Z): 그 버전으로 빌드해 Velopack 묶음(설치 파일·업데이트 패키지)을 만들어 그 릴리스에 붙인다.
+#   설치된 앱은 켤 때 이 릴리스를 보고 스스로 업데이트한다 (YTMusicWin/src/YTMusic.App/AppUpdates.cs).
+name: Windows
+
+on:
+  push:
+    branches: [main]
+    paths: ["YTMusicWin/**", ".github/workflows/windows.yml"]
+  pull_request:
+    paths: ["YTMusicWin/**"]
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+      DOTNET_NOLOGO: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: 버전 정하기
+        id: version
+        shell: pwsh
+        run: |
+          if ("${{ github.event_name }}" -eq "release") {
+            $v = "${{ github.event.release.tag_name }}".TrimStart("v")
+          } else {
+            $v = "0.0.0-ci.${{ github.run_number }}"
+          }
+          "version=$v" >> $env:GITHUB_OUTPUT
+          Write-Host "버전: $v"
+
+      - name: 핵심 로직 시험 (Core·probe 빌드)
+        shell: pwsh
+        run: dotnet build YTMusicWin/src/YTMusic.Probe/YTMusic.Probe.csproj -c Release
+
+      - name: 앱 빌드 (.NET·Windows App SDK 런타임 포함)
+        shell: pwsh
+        run: >
+          dotnet publish YTMusicWin/src/YTMusic.App/YTMusic.App.csproj
+          -c Release -r win-x64 --self-contained true
+          -p:WindowsAppSDKSelfContained=true
+          -p:Version=${{ steps.version.outputs.version }}
+          -o publish
+
+      - name: 빌드 결과 올리기 (아티팩트)
+        if: github.event_name != 'release'
+        uses: actions/upload-artifact@v4
+        with:
+          name: MusicProto-win-x64-${{ steps.version.outputs.version }}
+          path: publish
+          retention-days: 14
+
+      - name: Velopack 묶기·릴리스에 붙이기
+        if: github.event_name == 'release'
+        shell: pwsh
+        env:
+          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: https://github.com/${{ github.repository }}
+          TAG: ${{ github.event.release.tag_name }}
+          VERSION: ${{ steps.version.outputs.version }}
+          PRE: ${{ github.event.release.prerelease }}
+        run: |
+          dotnet tool install -g vpk --version 1.2.161
+          # 이전 릴리스가 있으면 받아서 차이(델타) 패키지를 만든다. 처음이면 없어서 실패해도 괜찮다.
+          vpk download github --repoUrl $env:REPO --token $env:TOKEN --pre -o releases
+          if ($LASTEXITCODE -ne 0) { Write-Host "이전 Velopack 릴리스 없음: 전체 패키지만 만든다"; $global:LASTEXITCODE = 0 }
+          vpk pack -u MusicProto -v $env:VERSION -p publish -e MusicProto.exe `
+            --packTitle "Music Proto" --packAuthors "Music Proto" `
+            -i YTMusicWin/src/YTMusic.App/Assets/MusicProto.ico -o releases
+          if ($LASTEXITCODE -ne 0) { throw "vpk pack 실패" }
+          $pre = @()
+          if ($env:PRE -eq "true") { $pre = @("--pre") }
+          vpk upload github --repoUrl $env:REPO --token $env:TOKEN -o releases --tag $env:TAG --merge --publish @pre
+          if ($LASTEXITCODE -ne 0) { throw "vpk upload 실패" }
