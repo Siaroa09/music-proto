@@ -175,7 +175,7 @@ public static class TaskbarPlayer
         private const double EdgeGap = 8;
         private const double ArtSize = 28;
         /// 알약 모서리. Windows 11이 창에 줄 수 있는 둥근 모서리는 8px뿐이라, 네모난 창 안에 이 모양을 직접 그리고
-        /// 창의 네 귀퉁이는 바로 옆 작업 표시줄 색으로 칠한다(WinUI 창은 바탕을 진짜 투명하게 할 수 없다).
+        /// 창의 네 귀퉁이는 바로 옆 작업 표시줄 색으로 칠한다(투명 SystemBackdrop으로 바탕을 투명하게 해 봤는데 귀퉁이가 흰색·검은색으로 칠해졌다).
         /// 안쪽 모양은 바깥 곡선과 같은 중심을 갖게 (바깥 반지름 - 안쪽으로 들어온 거리) 깎는다.
         private const double PillRadius = 16;
         private static readonly Color Ink = ColorHelper.FromArgb(255, 0x1A, 0x1A, 0x1A);
