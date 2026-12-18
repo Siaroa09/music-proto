@@ -185,13 +185,13 @@ YouTube Music 개인화 데이터를 네이티브 SwiftUI로 보여 주고 재�
 - 새 버전 내기: `./scripts/release-mac.sh 0.2.1 [설명.md]`. 버전 올리기 → 개발 인증서로 빌드·서명 → zip → 서명(`scripts/sparkle-sign.swift`) → GitHub 릴리스 → appcast.xml 커밋·푸시. 개발 인증서로 서명하니 업데이트 뒤에도 "시스템 오디오 녹음" 권한을 다시 묻지 않아요. 릴리스가 새로 생기면 GitHub Actions가 같은 버전의 Windows판도 빌드해 붙여요.
 - Sparkle.framework는 `Contents/Frameworks`에 넣고 먼저 서명한 뒤 앱을 서명해요(`scripts/build-app.sh`).
 - 확인함: v0.2.0 릴리스 → GitHub의 appcast.xml이 열리고, 적힌 주소의 zip 크기·서명이 맞았어요(서명은 Node의 Ed25519 검증기로도 교차 확인). 일부러 0.1.9로 만든 앱에서 업데이트 확인 → "새 버전이 있습니다"(0.2.0) → 업데이트 설치 → 설치 준비 완료 → 설치 & 재실행 → 같은 자리의 앱이 0.2.0(같은 개발 인증서 서명)으로 바뀌어 다시 켜졌어요.
-- 앱 위치: 업데이트는 앱이 있는 자리를 바꿔요. 지금 쓰는 앱은 이 작업 폴더의 `build/`에 있어서, 오래 쓰려면 `/Applications`로 옮기는 게 좋아요.
+- 앱 위치: 쓰는 앱은 `/Applications/YTMusicProto.app`이에요(2026-12-18에 `build/`에서 옮김). Sparkle은 이 자리의 앱을 바꿔요. `build/YTMusicProto.app`은 빌드할 때마다 새로 만들어지는 결과물이라, 고친 걸 바로 써 보려면 빌드한 뒤 `/Applications`로 옮기거나 새 버전을 릴리스해서 업데이트로 받으면 돼요.
 
 ## 실행
 
 ```bash
 ./scripts/build-app.sh      # build/YTMusicProto.app 생성 (개발 인증서가 있으면 그걸로, 없으면 ad-hoc 서명)
-open build/YTMusicProto.app
+open build/YTMusicProto.app # 빌드한 걸 바로 시험 (평소 쓰는 앱은 /Applications/YTMusicProto.app)
 ```
 
 앱 아이콘은 `scripts/make-icon.swift`가 그려요. 모양을 바꿨으면 프로젝트 폴더에서 `swift scripts/make-icon.swift`로 `Support/AppIcon.icns`(크기 10가지)와 미리보기 `Support/AppIcon.png`를 다시 만든 다음 `./scripts/build-app.sh`를 돌리세요.
