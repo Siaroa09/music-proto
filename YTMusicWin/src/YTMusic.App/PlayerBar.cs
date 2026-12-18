@@ -18,20 +18,20 @@ public sealed class PlayerBar : Grid
     private readonly TextBlock _artist = Ui.Text("", 13, FontWeights.Normal, Theme.TextSecondary);
     private readonly Button _playPause;
     private readonly Button _repeat;
-    private readonly Slider _seek = new() { Minimum = 0, Maximum = 1, StepFrequency = 0.1, IsThumbToolTipEnabled = false, VerticalAlignment = VerticalAlignment.Center };
+    /// 진행 막대: 포인터를 올리면 빨갛게 (Mac ScrubBar)
+    private readonly ScrubBar _seek = new(Theme.Accent, "재생 위치") { VerticalAlignment = VerticalAlignment.Center };
     private readonly TextBlock _elapsed = Ui.Text("0:00", 11, FontWeights.Normal, Theme.TextTertiary);
     private readonly TextBlock _total = Ui.Text("0:00", 11, FontWeights.Normal, Theme.TextTertiary);
     private readonly TextBlock _error = Ui.Text("", 12, FontWeights.Medium, Theme.Accent);
     private readonly Button _videoButton;
     private readonly Button _lyricsButton;
     private readonly Button _queueButton;
-    private readonly Slider _volume;
+    /// 볼륨 막대: 포인터를 올리면 흰색 그대로 두꺼워진다 (Mac: activeColor .white)
+    private readonly ScrubBar _volume = new(Theme.TextPrimary, "볼륨") { Width = 96, VerticalAlignment = VerticalAlignment.Center };
     /// <summary>볼륨 크기에 맞는 스피커 (앱이 그린 아이콘, 0이면 음소거 모양)</summary>
     private readonly Border _volumeIcon = new() { Width = 18, VerticalAlignment = VerticalAlignment.Center };
     private string? _volumeIconName;
     private string? _shownVideoId;
-    private bool _updating;
-    private bool _updatingVolume;
 
     /// <summary>집중 모드 버튼 (창이 연다)</summary>
     public event Action? FocusRequested;
@@ -61,7 +61,7 @@ public sealed class PlayerBar : Grid
         // 가운데: 버튼 + 진행 막대
         _playPause = Ui.CircleButton(Glyph.Play, "재생 (Space)", 40, player.TogglePlayPause);
         _playPause.Background = Theme.TextPrimary;
-        ((FontIcon)_playPause.Content).Foreground = Theme.Black(1);
+        Ui.SetIconBrush((FrameworkElement)_playPause.Content, Theme.Black(1));
         _repeat = Ui.CircleButton(Glyph.RepeatAll, "반복", 34, player.CycleRepeat);
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, HorizontalAlignment = HorizontalAlignment.Center };
         buttons.Children.Add(Ui.CircleButton(Glyph.Previous, "이전 (Ctrl+←)", 34, player.Previous));
@@ -95,14 +95,12 @@ public sealed class PlayerBar : Grid
         Children.Add(center);
 
         // 오른쪽: 영상 · 가사 · 재생목록 · 집중 모드 | 볼륨
-        _volume = new Slider { Minimum = 0, Maximum = 100, Value = player.Volume * 100, Width = 110, VerticalAlignment = VerticalAlignment.Center };
-        _volume.ValueChanged += (_, e) =>
-        {
-            if (!_updatingVolume) _player.SetVolume(e.NewValue / 100);
-        };
+        _volume.Value = player.Volume;
+        // 끄는 동안에도 바로 들리게 볼륨을 바꾼다
+        _volume.Preview += value => { if (value is { } v) _player.SetVolume(v); };
+        _volume.Commit += value => _player.SetVolume(value);
         _videoButton = Ui.CircleButton(Glyph.Video, "영상 보기 (Ctrl+Shift+V)", 34, () => _player.SetVideoOpen(!_player.IsVideoOpen));
         _lyricsButton = Ui.CircleButton(Glyph.Lyrics, "가사 (Ctrl+Shift+L)", 34, () => _player.TogglePanel(PanelTab.Lyrics));
-        _lyricsButton.Content = Icons.Get(Icons.Names.Lyrics, 15);
         _queueButton = Ui.CircleButton(Glyph.Queue, "재생목록 (Ctrl+Shift+U)", 34, () => _player.TogglePanel(PanelTab.Queue));
         var focus = Ui.CircleButton(Glyph.FullScreen, "집중 모드 (Ctrl+Shift+F)", 34, () => FocusRequested?.Invoke());
         var right = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
@@ -117,19 +115,12 @@ public sealed class PlayerBar : Grid
         Children.Add(right);
 
         // 진행 막대: 끄는 동안은 시간만 바꾸고, 놓을 때 그 자리로 옮긴다
-        _seek.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => _dragging = true), true);
-        _seek.AddHandler(PointerReleasedEvent, new PointerEventHandler((_, _) =>
+        _seek.Preview += fraction =>
         {
-            _dragging = false;
-            _player.Seek(_seek.Value);
-        }), true);
-        _seek.AddHandler(PointerCaptureLostEvent, new PointerEventHandler((_, _) => _dragging = false), true);
-        _seek.ValueChanged += (_, e) =>
-        {
-            if (_updating) return;
-            _elapsed.Text = Ui.Clock(e.NewValue);
-            if (!_dragging) _player.Seek(e.NewValue); // 키보드로 옮길 때
+            _dragging = fraction != null;
+            if (fraction is { } f) _elapsed.Text = Ui.Clock(f * _player.Duration);
         };
+        _seek.Commit += fraction => _player.Seek(fraction * _player.Duration);
 
         // 단축키: Space 재생/일시정지, Ctrl+←/→ 이전/다음
         AddAccelerator(Windows.System.VirtualKey.Space, Windows.System.VirtualKeyModifiers.None, player.TogglePlayPause);
@@ -144,15 +135,15 @@ public sealed class PlayerBar : Grid
     private static void SetToggled(Button button, bool on)
     {
         button.Background = on ? Theme.TextPrimary : Theme.Transparent;
-        ((IconElement)button.Content).Foreground = on ? Theme.Black(1) : Theme.TextPrimary;
+        Ui.SetIconBrush((FrameworkElement)button.Content, on ? Theme.Black(1) : Theme.TextPrimary);
     }
 
     private void UpdateVolumeIcon()
     {
-        var name = Icons.VolumeName(_player.Volume);
+        var name = Glyph.VolumeFor(_player.Volume);
         if (name == _volumeIconName) return;
         _volumeIconName = name;
-        _volumeIcon.Child = Icons.Get(name, 16, Theme.TextSecondary);
+        _volumeIcon.Child = Ui.Icon(name, 13, Theme.TextSecondary);
     }
 
     private void AddAccelerator(Windows.System.VirtualKey key, Windows.System.VirtualKeyModifiers modifiers, Action action)
@@ -192,18 +183,13 @@ public sealed class PlayerBar : Grid
         SetToggled(_lyricsButton, _player.IsPanelOpen && _player.PanelTab == PanelTab.Lyrics);
         SetToggled(_queueButton, _player.IsPanelOpen && _player.PanelTab == PanelTab.Queue);
         UpdateVolumeIcon();
-        if (Math.Abs(_volume.Value - _player.Volume * 100) > 0.5)
-        {
-            _updatingVolume = true;
-            _volume.Value = _player.Volume * 100;
-            _updatingVolume = false;
-        }
+        if (!_volume.IsDragging && Math.Abs(_volume.Value - _player.Volume) > 0.005) _volume.Value = _player.Volume;
 
-        ((FontIcon)_playPause.Content).Glyph = _player.IsPlaying ? Glyph.Pause : Glyph.Play;
+        Ui.SetIcon((FrameworkElement)_playPause.Content, _player.IsPlaying ? Glyph.Pause : Glyph.Play);
         ToolTipService.SetToolTip(_playPause, _player.IsPlaying ? "일시정지 (Space)" : "재생 (Space)");
-        var repeatIcon = (FontIcon)_repeat.Content;
-        repeatIcon.Glyph = _player.Repeat == RepeatMode.One ? Glyph.RepeatOne : Glyph.RepeatAll;
-        repeatIcon.Foreground = _player.Repeat == RepeatMode.Off ? Theme.TextSecondary : Theme.Accent;
+        var repeatIcon = (FrameworkElement)_repeat.Content;
+        Ui.SetIcon(repeatIcon, _player.Repeat == RepeatMode.One ? Glyph.RepeatOne : Glyph.RepeatAll);
+        Ui.SetIconBrush(repeatIcon, _player.Repeat == RepeatMode.Off ? Theme.TextSecondary : Theme.Accent);
         ToolTipService.SetToolTip(_repeat, _player.Repeat switch
         {
             RepeatMode.Off => "반복 끔",
@@ -211,11 +197,9 @@ public sealed class PlayerBar : Grid
             _ => "한 곡 반복",
         });
 
+        _seek.IsActiveEnabled = _player.Duration > 0;
         if (_dragging) return;
-        _updating = true;
-        _seek.Maximum = Math.Max(_player.Duration, 1);
-        _seek.Value = Math.Min(_player.CurrentTime, _seek.Maximum);
-        _updating = false;
+        _seek.Value = _player.Duration > 0 ? _player.CurrentTime / _player.Duration : 0;
         _elapsed.Text = Ui.Clock(_player.CurrentTime);
         _total.Text = Ui.Clock(_player.Duration);
     }

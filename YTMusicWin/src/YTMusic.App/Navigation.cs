@@ -177,12 +177,13 @@ public static class SidebarSectionInfo
         _ => "기록",
     };
 
-    public static string IconGlyph(this SidebarSection section) => section switch
+    /// <summary>사이드바 아이콘 (Mac Sidebar: 고른 칸은 채운 모양)</summary>
+    public static string IconGlyph(this SidebarSection section, bool selected = false) => section switch
     {
-        SidebarSection.Home => global::YTMusic.App.Glyph.Home,
-        SidebarSection.Explore => global::YTMusic.App.Glyph.Explore,
-        SidebarSection.Library => global::YTMusic.App.Glyph.Library,
-        _ => global::YTMusic.App.Glyph.History,
+        SidebarSection.Home => selected ? Symbols.HouseFill : Symbols.House,
+        SidebarSection.Explore => selected ? Symbols.SafariFill : Symbols.Safari,
+        SidebarSection.Library => selected ? Symbols.BooksVerticalFill : Symbols.BooksVertical,
+        _ => selected ? Symbols.ClockFill : Symbols.Clock,
     };
 
     public static BrowseEndpoint Endpoint(this SidebarSection section) => section switch

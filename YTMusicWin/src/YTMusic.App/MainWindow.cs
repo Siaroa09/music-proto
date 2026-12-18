@@ -86,7 +86,7 @@ public sealed class MainWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                Ui.Icon("\uE189", 13, Theme.Accent),
+                Ui.Icon(Glyph.Logo, 13, Theme.Accent),
                 Ui.Text("Music", 13, FontWeights.Bold),
                 Ui.Text("Proto", 13, FontWeights.Normal, Theme.TextTertiary),
             },
@@ -170,6 +170,24 @@ public sealed class MainWindow : Window
         _ = StartAsync();
     }
 
+    /// <summary>시험용: 그린 아이콘 전부 (이름 · 24px · 사이드바와 같은 줄)</summary>
+    private static void ShowIconGallery()
+    {
+        var grid = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 230, ItemHeight = 40, Margin = new Thickness(12) };
+        foreach (var field in typeof(Symbols).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Static))
+        {
+            if (field.GetValue(null) is not string name) continue;
+            var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
+            row.Children.Add(new DrawnIcon(name, 24, Theme.TextPrimary));
+            row.Children.Add(Ui.Icon(name, 13, Theme.TextPrimary));
+            row.Children.Add(Ui.Text(field.Name, 11, FontWeights.Normal, Theme.TextSecondary));
+            grid.Children.Add(row);
+        }
+        var window = new Window { Title = "아이콘 시험", Content = new ScrollViewer { Content = grid, Background = Theme.Panel } };
+        window.AppWindow.MoveAndResize(new Windows.Graphics.RectInt32(0, 0, 1880, 1000));
+        window.Activate();
+    }
+
     /// <summary>앱 아이콘: exe 옆 Assets\MusicProto.ico (없으면 기본 아이콘)</summary>
     internal static void TrySetIcon(AppWindow window)
     {
@@ -218,8 +236,15 @@ public sealed class MainWindow : Window
             await UseCredentialsAsync(await Session.ReadCredentialsAsync(_web.Core!));
             // 자동 시험용(GitHub Actions): 환경 변수 MUSICPROTO_TEST_PLAY에 곡 id가 있으면 켜자마자 그 곡을 튼다.
             // 재생·작업 표시줄 플레이어를 사람 손 없이 확인하려고 둔다. 평소에는 이 변수가 없어서 아무 일도 안 한다.
+            // MUSICPROTO_TEST_ICONS가 있으면 그린 아이콘을 모두 늘어놓은 창을 띄운다 (Windows에서 아이콘이 제대로 그려지는지 확인용).
+            if (Environment.GetEnvironmentVariable("MUSICPROTO_TEST_ICONS") is { Length: > 0 }) ShowIconGallery();
+            // MUSICPROTO_TEST_PANEL=queue|lyrics면 곡을 튼 뒤 오른쪽 패널을 그 탭으로 연다 (패널 배경 확인용).
             if (Environment.GetEnvironmentVariable("MUSICPROTO_TEST_PLAY") is { Length: > 0 } testVideoId)
-                _ = _player.PlayAsync(new PlayTarget(VideoId: testVideoId));
+            {
+                await _player.PlayAsync(new PlayTarget(VideoId: testVideoId));
+                var panel = Environment.GetEnvironmentVariable("MUSICPROTO_TEST_PANEL");
+                if (panel is "queue" or "lyrics") _player.TogglePanel(panel == "queue" ? PanelTab.Queue : PanelTab.Lyrics);
+            }
         }
         catch (Exception error)
         {
@@ -301,7 +326,7 @@ public sealed class MainWindow : Window
     private UIElement NavRow(SidebarSection section)
     {
         var row = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 16, Padding = new Thickness(14, 12, 14, 12) };
-        row.Children.Add(Ui.Icon(section.IconGlyph(), 18));
+        row.Children.Add(Ui.Icon(section.IconGlyph(), 18)); // 고르면 채운 모양으로 (RenderNav)
         row.Children.Add(Ui.Text(section.Title(), 15, FontWeights.SemiBold));
         var pressable = Ui.Pressable(row, () => _navigator.Select(section), radius: 8);
         pressable.Tag = section;
@@ -315,6 +340,9 @@ public sealed class MainWindow : Window
         {
             var selected = child.Tag is SidebarSection section && section == _navigator.Section;
             child.Background = selected ? Theme.Fill : Theme.Transparent;
+            // Mac 사이드바처럼 고른 칸은 채운 아이콘 (house → house.fill)
+            if (child.Tag is SidebarSection tagged && child.Child is StackPanel { Children: [FrameworkElement icon, ..] })
+                Ui.SetIcon(icon, tagged.IconGlyph(selected));
         }
     }
 
@@ -333,7 +361,7 @@ public sealed class MainWindow : Window
             if (_account?.Handle is { } handle) texts.Children.Add(Ui.Text(handle, 12, FontWeights.Normal, Theme.TextTertiary));
             Grid.SetColumn(texts, 1);
             row.Children.Add(texts);
-            var chevron = Ui.Icon("\uE70E", 10, Theme.TextTertiary);
+            var chevron = Ui.Icon(Glyph.AccountChevron, 10, Theme.TextTertiary);
             chevron.VerticalAlignment = VerticalAlignment.Center;
             Grid.SetColumn(chevron, 2);
             row.Children.Add(chevron);
@@ -388,7 +416,7 @@ public sealed class MainWindow : Window
 
     private static MenuFlyoutItem Item(string text, string glyph, Action action, string? shortcut = null)
     {
-        var item = new MenuFlyoutItem { Text = text, Icon = new FontIcon { Glyph = glyph, FontFamily = Theme.IconFont } };
+        var item = new MenuFlyoutItem { Text = text, Icon = Ui.MenuIcon(glyph) };
         if (shortcut != null) item.KeyboardAcceleratorTextOverride = shortcut;
         item.Click += (_, _) => action();
         return item;
@@ -400,7 +428,7 @@ public sealed class MainWindow : Window
         var title = _player.SleepTimerEnd is { } end
             ? $"잠자기 타이머 ({Math.Max(1, (int)Math.Ceiling((end - DateTimeOffset.Now).TotalMinutes))}분 남음)"
             : _player.SleepsAtTrackEnd ? "잠자기 타이머 (지금 곡이 끝나면)" : "잠자기 타이머";
-        var sub = new MenuFlyoutSubItem { Text = title, Icon = new FontIcon { Glyph = Glyph.Moon, FontFamily = Theme.IconFont } };
+        var sub = new MenuFlyoutSubItem { Text = title, Icon = Ui.MenuIcon(Glyph.Moon) };
         foreach (var (label, minutes) in new[] { ("15분", 15), ("30분", 30), ("45분", 45), ("1시간", 60), ("1시간 30분", 90), ("2시간", 120) })
         {
             var item = new MenuFlyoutItem { Text = label };
@@ -461,7 +489,7 @@ public sealed class MainWindow : Window
 
     private MenuFlyoutSubItem SpeedMenu()
     {
-        var sub = new MenuFlyoutSubItem { Text = $"재생 속도 ({AppSettings.Format(_player.PlaybackRate)}×)", Icon = new FontIcon { Glyph = Glyph.Speed, FontFamily = Theme.IconFont } };
+        var sub = new MenuFlyoutSubItem { Text = $"재생 속도 ({AppSettings.Format(_player.PlaybackRate)}×)", Icon = Ui.MenuIcon(Glyph.Speed) };
         foreach (var rate in new[] { 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2 })
         {
             var item = new RadioMenuFlyoutItem { Text = $"{AppSettings.Format(rate)}×", GroupName = "speed", IsChecked = Math.Abs(_player.PlaybackRate - rate) < 0.01 };
@@ -647,7 +675,7 @@ public sealed class MainWindow : Window
     private void BuildVideoStage()
     {
         _videoStage.Children.Add(_videoArt);
-        var close = Ui.CircleButton(Glyph.Close, "영상 닫기 (Esc)", 36, () => _player.SetVideoOpen(false), filled: true);
+        var close = Ui.CircleButton(Glyph.ChevronDown, "영상 닫기 (Esc)", 36, () => _player.SetVideoOpen(false), filled: true);
         close.HorizontalAlignment = HorizontalAlignment.Right;
         close.VerticalAlignment = VerticalAlignment.Top;
         close.Margin = new Thickness(0, 16, 16, 0);

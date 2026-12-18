@@ -38,11 +38,33 @@ public sealed class BrowseView : Grid
     private readonly StackPanel _content = new() { Padding = new Thickness(0, 0, 0, 48) };
     private readonly StackPanel _shelves = new() { Spacing = Theme.ShelfSpacing };
     private readonly Grid _topBar = new() { Height = 56, VerticalAlignment = VerticalAlignment.Top };
+    /// 위 막대 바탕: 지금 워시 색(반투명) 위에 패널색 (Mac TopBar: ambient 0.5 + panel 0.75, 스크롤에 비례)
+    private readonly SolidColorBrush _topAmbientBrush = new(Theme.PanelColor);
+    private readonly Border _topAmbient = new() { Opacity = 0 };
     private readonly Border _topFill = new() { Background = Theme.Panel, Opacity = 0 };
+    /// 워시 색: 페이지 배경 이미지의 색, 카드에 포인터가 머물면 그 아트 색
+    private readonly Ambient _ambient = new();
+    private readonly PageWash _wash = new();
+    /// 칩 줄이 위로 지나가면 위 막대 아래로 내려오는 칩 상자 (Mac StickyChipBox)
+    private readonly Border _stickyChips = new()
+    {
+        VerticalAlignment = VerticalAlignment.Top,
+        HorizontalAlignment = HorizontalAlignment.Left,
+        Margin = new Thickness(14, 60, 26, 0),
+        CornerRadius = new CornerRadius(14),
+        Background = new SolidColorBrush(ColorHelper.FromArgb(255, 26, 26, 26)),
+        BorderBrush = Theme.White(0.06),
+        BorderThickness = new Thickness(1),
+        Visibility = Visibility.Collapsed,
+        RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0),
+    };
+    private bool _stickyChipsShown;
+    private double _shownProgress = -1;
     private readonly TextBlock _topTitle = Ui.Text("", 17, FontWeights.Bold);
     private readonly Button _refresh;
     private readonly SearchBox _searchBox;
-    private readonly List<(MediaItem Item, TextBlock Title)> _nowPlayingLabels = [];
+    /// 지금 곡 표시: 제목을 빨갛게 + 그 자리의 "재생 중" 막대(있으면) 켜고 끄기
+    private readonly List<(MediaItem Item, TextBlock Title, Action<bool>? Mark)> _nowPlayingLabels = [];
     private readonly Dictionary<Guid, TrackList> _trackLists = [];
     private ArtistHero? _hero;
     private int _renderedShelves;
@@ -58,10 +80,18 @@ public sealed class BrowseView : Grid
     {
         _model = model;
         _context = context;
-        _scroll.Content = _content;
+        // 내용 뒤 맨 위에 워시를 깔아 함께 스크롤되게
+        _scroll.Content = new Grid { Children = { _wash, _content } };
         Children.Add(_scroll);
+        _topAmbient.Background = _topAmbientBrush;
+        _ambient.Changed += () =>
+        {
+            _wash.SetColor(_ambient.Current);
+            _topAmbientBrush.Color = _ambient.Current ?? Theme.PanelColor;
+        };
 
         // 위 막대: 뒤로 · 제목 · 새로고침 (오른쪽 스크롤 막대와 겹치지 않게 비켜 선다)
+        _topBar.Children.Add(_topAmbient);
         _topBar.Children.Add(_topFill);
         var bar = new Grid
         {
@@ -101,6 +131,7 @@ public sealed class BrowseView : Grid
         _topBar.Children.Add(bar);
         Children.Add(_topBar);
         Children.Add(_stickyBar);
+        Children.Add(_stickyChips);
 
         _scroll.ViewChanged += (_, _) => OnScroll();
         // 좁은 본문: 검색창이 먼저 줄어들어 양옆 버튼을 밀어내지 않게 (170까지)
@@ -145,10 +176,14 @@ public sealed class BrowseView : Grid
         _trackControlsKey = null;
         _stickyBar.Children.Clear();
         _stickyBar.Visibility = Visibility.Collapsed;
+        _stickyChips.Child = null;
+        _stickyChips.Visibility = Visibility.Collapsed;
+        _stickyChipsShown = false;
         _refresh.IsEnabled = !_model.IsLoading;
         _topTitle.Text = DisplayTitle;
 
         _content.Children.Add(BuildHeader());
+        UpdateAmbientBase();
         if (!_context.IsSignedIn && _model.Message != null)
         {
             _content.Children.Add(SignInPrompt(_model.Message));
@@ -204,8 +239,29 @@ public sealed class BrowseView : Grid
             var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
             foreach (var chip in _model.Chips) chips.Children.Add(ChipButton(chip));
             header.Children.Add(Ui.HorizontalScroller(chips));
+            var sticky = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Padding = new Thickness(10, 8, 10, 8) };
+            foreach (var chip in _model.Chips) sticky.Children.Add(ChipButton(chip));
+            _stickyChips.Child = Ui.HorizontalScroller(sticky);
         }
         return header;
+    }
+
+    /// <summary>워시 기본 색: 페이지 배경 이미지, 없으면 재생목록·앨범 커버, 아티스트면 배너(없으면 얼굴). 아티스트 페이지는 배너가 워시를 대신한다.</summary>
+    private void UpdateAmbientBase()
+    {
+        Uri? baseUrl = _model.BackgroundUrl;
+        switch (_model.Header)
+        {
+            case PageHeader.Artist artist:
+                baseUrl = artist.Value.BannerUrl ?? artist.Value.AvatarUrl;
+                break;
+            case PageHeader.Collection collection:
+                baseUrl ??= collection.Value.ThumbnailUrl;
+                break;
+        }
+        _wash.Visibility = _model.Header is PageHeader.Artist ? Visibility.Collapsed : Visibility.Visible;
+        _wash.SetImage(_model.Header is PageHeader.Artist ? null : _model.BackgroundUrl);
+        _ambient.SetBase(baseUrl);
     }
 
     private Button ChipButton(MoodChip chip)
@@ -215,9 +271,12 @@ public sealed class BrowseView : Grid
             Content = Ui.Text(chip.Title, 14, FontWeights.Medium, chip.IsSelected ? Theme.Black(1) : Theme.TextPrimary),
             Padding = new Thickness(14, 7, 14, 7),
             CornerRadius = new CornerRadius(8),
+            Height = 34,
             Background = chip.IsSelected ? Theme.TextPrimary : Theme.Fill,
             BorderThickness = new Thickness(0),
         };
+        button.Resources["ButtonBackgroundPointerOver"] = chip.IsSelected ? Theme.TextPrimary : Theme.FillHover;
+        button.Resources["ButtonBackgroundPressed"] = chip.IsSelected ? Theme.TextPrimary : Theme.FillHover;
         button.Click += (_, _) =>
         {
             _model.Select(chip);
@@ -353,6 +412,16 @@ public sealed class BrowseView : Grid
 
         var art = new Grid { Width = artWidth, Height = artHeight };
         art.Children.Add(Ui.Art(item.ThumbnailUrl, artWidth, artHeight, Theme.ArtRadius, circle));
+        // 포인터를 올리면 아트가 살짝 어두워진다 (Mac: 검정 22%)
+        var dim = new Border
+        {
+            Background = Theme.Black(0.22),
+            CornerRadius = new CornerRadius(circle ? Math.Min(artWidth, artHeight) / 2 : Theme.ArtRadius),
+            Opacity = 0,
+            IsHitTestVisible = false,
+            OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(180) },
+        };
+        art.Children.Add(dim);
         Button? play = null;
         if (item.Play != null && item.Kind != MediaKind.Navigation)
         {
@@ -365,6 +434,22 @@ public sealed class BrowseView : Grid
             art.Children.Add(play);
         }
 
+        // 지금 재생 중인 카드: 아트 모서리에 살아 있는 막대 (Mac: 빨간 알약 안의 흰 막대)
+        var cardBars = new EqualizerBars(Theme.TextPrimary, 3, 12);
+        var badge = new Border
+        {
+            Background = Theme.Accent,
+            CornerRadius = new CornerRadius(12),
+            Padding = new Thickness(8, 6, 8, 6),
+            Margin = new Thickness(8),
+            Child = cardBars,
+            HorizontalAlignment = circle ? HorizontalAlignment.Center : HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            Visibility = Visibility.Collapsed,
+            IsHitTestVisible = false,
+        };
+        art.Children.Add(badge);
+
         var texts = new StackPanel { Spacing = 3, Width = artWidth };
         var title = Ui.Text(item.Title, 15, FontWeights.SemiBold, maxLines: 2);
         texts.Children.Add(title);
@@ -373,12 +458,26 @@ public sealed class BrowseView : Grid
         {
             foreach (var text in texts.Children.OfType<TextBlock>()) text.TextAlignment = TextAlignment.Center;
         }
-        _nowPlayingLabels.Add((item, title));
+        _nowPlayingLabels.Add((item, title, current =>
+        {
+            badge.Visibility = current ? Visibility.Visible : Visibility.Collapsed;
+            cardBars.SetAnimating(current && _context.Player.IsPlaying);
+        }));
 
         var card = new StackPanel { Spacing = 10, Padding = new Thickness(10) };
         card.Children.Add(art);
         card.Children.Add(texts);
         var pressable = Ui.Pressable(card, () => _context.Open(item), radius: 10);
+        pressable.PointerEntered += (_, _) =>
+        {
+            dim.Opacity = 1;
+            _ambient.Hover(item.ThumbnailUrl, true);
+        };
+        pressable.PointerExited += (_, _) =>
+        {
+            dim.Opacity = 0;
+            _ambient.Hover(item.ThumbnailUrl, false);
+        };
         if (play != null)
         {
             pressable.PointerEntered += (_, _) => { play.Opacity = 1; play.IsHitTestVisible = true; };
@@ -404,8 +503,20 @@ public sealed class BrowseView : Grid
             },
         };
         if (!double.IsNaN(width)) row.Width = width;
-        var art = Ui.Art(item.ThumbnailUrl, 48, 48, 4, item.Shape == ThumbnailShape.Circle);
-        art.VerticalAlignment = VerticalAlignment.Center;
+        var circleArt = item.Shape == ThumbnailShape.Circle;
+        var art = new Grid { Width = 48, Height = 48, VerticalAlignment = VerticalAlignment.Center };
+        art.Children.Add(Ui.Art(item.ThumbnailUrl, 48, 48, 4, circleArt));
+        // 지금 곡이면 아트가 어두워지고 막대가 선다 (Mac SongRow)
+        var rowBars = new EqualizerBars(Theme.Accent, 3, 16) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        var playing = new Border
+        {
+            Background = Theme.Black(0.5),
+            CornerRadius = new CornerRadius(circleArt ? 24 : 4),
+            Child = rowBars,
+            Visibility = Visibility.Collapsed,
+            IsHitTestVisible = false,
+        };
+        art.Children.Add(playing);
         row.Children.Add(art);
         var texts = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
         var title = Ui.Text(item.Title, 14, FontWeights.SemiBold);
@@ -413,8 +524,14 @@ public sealed class BrowseView : Grid
         texts.Children.Add(Ui.Text(item.Subtitle, 13, FontWeights.Normal, Theme.TextSecondary));
         Grid.SetColumn(texts, 1);
         row.Children.Add(texts);
-        _nowPlayingLabels.Add((item, title));
+        _nowPlayingLabels.Add((item, title, current =>
+        {
+            playing.Visibility = current ? Visibility.Visible : Visibility.Collapsed;
+            rowBars.SetAnimating(current && _context.Player.IsPlaying);
+        }));
         var pressable = Ui.Pressable(row, () => _context.Open(item), radius: 8);
+        pressable.PointerEntered += (_, _) => _ambient.Hover(item.ThumbnailUrl, true);
+        pressable.PointerExited += (_, _) => _ambient.Hover(item.ThumbnailUrl, false);
         ToolTipService.SetToolTip(pressable, $"{item.Title}\n{item.Subtitle}");
         return pressable;
     }
@@ -458,16 +575,18 @@ public sealed class BrowseView : Grid
         return Ui.Pressable(tile, () => _context.Open(item), radius: 10, hover: Theme.Transparent);
     }
 
-    internal void Register(MediaItem item, TextBlock title) => _nowPlayingLabels.Add((item, title));
+    internal void Register(MediaItem item, TextBlock title, Action<bool>? mark = null) => _nowPlayingLabels.Add((item, title, mark));
     internal BrowseContext Context => _context;
 
     /// 지금 재생 중인 곡·목록은 제목이 빨갛게
     private void UpdateNowPlaying()
     {
-        foreach (var (item, title) in _nowPlayingLabels)
+        foreach (var (item, title, mark) in _nowPlayingLabels)
         {
-            var brush = _context.Player.IsCurrent(item) ? Theme.Accent : Theme.TextPrimary;
+            var current = _context.Player.IsCurrent(item);
+            var brush = current ? Theme.Accent : Theme.TextPrimary;
             if (title.Foreground != brush) title.Foreground = brush;
+            mark?.Invoke(current);
         }
         UpdateTrackControls();
     }
@@ -511,7 +630,7 @@ public sealed class BrowseView : Grid
         var summary = Ui.Text("", 13, FontWeights.Normal, Theme.TextSecondary);
         summary.VerticalAlignment = VerticalAlignment.Center;
         var reveal = Ui.Pill("재생 중인 곡", RevealCurrent, glyph: Glyph.Lyrics);
-        ((FontIcon)((StackPanel)reveal.Content).Children[0]).Glyph = "\uE768";
+        Ui.SetIcon((FrameworkElement)((StackPanel)reveal.Content).Children[0], Glyph.Play);
         reveal.VerticalAlignment = VerticalAlignment.Center;
         reveal.Visibility = Visibility.Collapsed;
         var spacing = compact ? 10 : 14;
@@ -662,19 +781,26 @@ public sealed class BrowseView : Grid
             PageHeader.Collection => 140.0,
             _ => 40.0,
         };
-        var progress = Math.Clamp((offset - fillStart) / 60, 0, 1);
-        _topFill.Opacity = progress;
-        _topTitle.Opacity = progress;
+        // Mac처럼 0.1 단위로 끊어서 바꾼다 (1px마다 다시 그리지 않게)
+        var progress = Math.Round(Math.Clamp((offset - fillStart) / 60, 0, 1) * 10) / 10;
+        if (progress != _shownProgress)
+        {
+            _shownProgress = progress;
+            _topAmbient.Opacity = 0.5 * progress;
+            _topFill.Opacity = 0.75 * progress;
+            _topTitle.Opacity = progress;
+        }
         _hero?.Scroll(offset);
         // 재생·셔플 줄(머리 아래쪽)이 위로 지나가면 작은 막대를 내린다
-        if (_stickyBar.Children.Count > 0)
+        if (_stickyBar.Children.Count > 0) StickyMotion.Set(_stickyBar, offset > 340);
+        // 칩 줄이 위로 지나가면 칩 상자를 내린다
+        if (_stickyChips.Child != null)
         {
-            var show = offset > 340;
-            var visibility = show ? Visibility.Visible : Visibility.Collapsed;
-            if (_stickyBar.Visibility != visibility)
+            var show = offset > 150;
+            if (show != _stickyChipsShown)
             {
-                _stickyBar.Visibility = visibility;
-                if (show) _stickyBar.Transitions = [new EntranceThemeTransition { FromVerticalOffset = -16 }];
+                _stickyChipsShown = show;
+                StickyMotion.Set(_stickyChips, show);
             }
         }
         // 바닥이 가까우면 다음 선반·곡을 받는다
@@ -940,7 +1066,11 @@ public sealed class TrackList : StackPanel
         var row = Columns();
         row.Height = _showsArt ? 52 : 44;
         row.Padding = new Thickness(12, 0, 12, 0);
-        Add(row, Ui.Text(number.ToString(), 14, FontWeights.Medium, Theme.TextSecondary), 0, HorizontalAlignment.Center);
+        // 번호 자리: 지금 곡이면 번호 대신 막대 (Mac TrackRow)
+        var numberText = Ui.Text(number.ToString(), 14, FontWeights.Medium, Theme.TextSecondary);
+        numberText.HorizontalAlignment = HorizontalAlignment.Center;
+        var numberBars = new EqualizerBars(Theme.Accent, 3, 14) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Visibility = Visibility.Collapsed };
+        Add(row, new Grid { Children = { numberText, numberBars } }, 0, HorizontalAlignment.Center);
 
         var main = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 12 };
         if (_showsArt) main.Children.Add(Ui.Art(item.ThumbnailUrl, 36, 36, 4));
@@ -952,7 +1082,12 @@ public sealed class TrackList : StackPanel
         Add(row, main, 1);
         Add(row, Ui.Text(item.Album ?? "", 13, FontWeights.Normal, Theme.TextSecondary), 2);
         Add(row, Ui.Text(item.Duration ?? "", 13, FontWeights.Normal, Theme.TextSecondary), 3, HorizontalAlignment.Right);
-        _page.Register(item, title);
+        _page.Register(item, title, current =>
+        {
+            numberText.Visibility = current ? Visibility.Collapsed : Visibility.Visible;
+            numberBars.Visibility = current ? Visibility.Visible : Visibility.Collapsed;
+            numberBars.SetAnimating(current && _page.Context.Player.IsPlaying);
+        });
         var view = Ui.Pressable(row, () => _page.Context.Play(item), radius: 6);
         var tip = string.Join(" — ", new[] { item.Title, item.Byline, item.Album }.Where(t => !string.IsNullOrEmpty(t)));
         ToolTipService.SetToolTip(view, tip);

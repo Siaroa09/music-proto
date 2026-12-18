@@ -29,6 +29,13 @@ public sealed class QueuePanel : Grid
     private string _queueKey = "";
     private string? _lyricsHeaderVideoId;
     private PanelTab? _shownTab;
+    /// 패널 전체에 깔리는 빛 (Mac QueuePanel 배경의 Aurora): 지금 곡 아트 색, 재생 중에만 떠돈다
+    private readonly Aurora _aurora = new();
+    private readonly Grid _auroraHost = new() { IsHitTestVisible = false, Opacity = 0, RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0) };
+    private string? _tintVideoId;
+    /// 큐에서 지금 곡 아트 위의 "재생 중" 막대
+    private EqualizerBars? _currentBars;
+    private int _tintGeneration;
 
     public QueuePanel(PlayerController player)
     {
@@ -38,6 +45,29 @@ public sealed class QueuePanel : Grid
         RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
 
+        // 빛: 위는 진하고 아래 목록 쪽은 은은하게. Mac은 알파 마스크로 아래를 걷어 내는데, WinUI엔 마스크가 없어
+        // 같은 결과가 되게 패널색을 위에서 아래로 점점 진하게 덮는다 (마스크 1 → 0.55 → 0.2, 그 위에 패널색 0.55).
+        _auroraHost.Children.Add(_aurora);
+        _auroraHost.Children.Add(new Microsoft.UI.Xaml.Shapes.Rectangle
+        {
+            Fill = new LinearGradientBrush
+            {
+                StartPoint = new Windows.Foundation.Point(0.5, 0),
+                EndPoint = new Windows.Foundation.Point(0.5, 1),
+                GradientStops =
+                {
+                    new GradientStop { Offset = 0, Color = ArtColors.WithAlpha(Theme.PanelColor, 0) },
+                    new GradientStop { Offset = 0.5, Color = ArtColors.WithAlpha(Theme.PanelColor, 0.41) },
+                    new GradientStop { Offset = 0.55, Color = ArtColors.WithAlpha(Theme.PanelColor, 0.45) },
+                    new GradientStop { Offset = 1, Color = ArtColors.WithAlpha(Theme.PanelColor, 0.91) },
+                },
+            },
+        });
+        _auroraHost.RenderTransform = new ScaleTransform();
+        Grid.SetRowSpan(_auroraHost, 2);
+        Children.Add(_auroraHost);
+        RoundedClip.Apply(this, Theme.PanelRadius);
+
         // 탭 + 닫기
         var header = new Grid { Padding = new Thickness(16, 12, 12, 8), ColumnDefinitions = { new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } } };
         var tabs = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 4 };
@@ -46,7 +76,7 @@ public sealed class QueuePanel : Grid
         tabs.Children.Add(_queueTab);
         tabs.Children.Add(_lyricsTab);
         header.Children.Add(tabs);
-        var close = Ui.CircleButton("\uE711", "패널 닫기", 30, _player.ClosePanel);
+        var close = Ui.CircleButton(Glyph.Close, "패널 닫기", 30, _player.ClosePanel);
         close.VerticalAlignment = VerticalAlignment.Center;
         Grid.SetColumn(close, 1);
         header.Children.Add(close);
@@ -74,8 +104,49 @@ public sealed class QueuePanel : Grid
         {
             _player.Changed += Render;
             Render();
+            Appear();
         };
         Unloaded += (_, _) => _player.Changed -= Render;
+    }
+
+    /// 패널이 열리면 빛이 위에서 피어난다 (Mac: 0.9초에 걸쳐 0.6배에서 커지며 0.85까지)
+    private void Appear()
+    {
+        var scale = (ScaleTransform)_auroraHost.RenderTransform;
+        if (!Ui.AnimationsEnabled)
+        {
+            _auroraHost.Opacity = 0.85;
+            scale.ScaleX = scale.ScaleY = 1;
+            return;
+        }
+        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+        var story = new Storyboard();
+        Add(_auroraHost, "Opacity", 0, 0.85);
+        Add(scale, "ScaleX", 0.6, 1);
+        Add(scale, "ScaleY", 0.6, 1);
+        story.Begin();
+
+        void Add(DependencyObject target, string property, double from, double to)
+        {
+            var animation = new DoubleAnimation { From = from, To = to, Duration = TimeSpan.FromMilliseconds(900), EasingFunction = ease };
+            Storyboard.SetTarget(animation, target);
+            Storyboard.SetTargetProperty(animation, property);
+            story.Children.Add(animation);
+        }
+    }
+
+    /// 지금 곡이 바뀌면 그 아트 색으로 (Mac ArtTint), 재생 중에만 빛이 떠돈다
+    private async void UpdateTint()
+    {
+        _aurora.SetAnimating(_player.IsPlaying);
+        var track = _player.Current;
+        if (track?.VideoId == _tintVideoId) return;
+        _tintVideoId = track?.VideoId;
+        if (track?.ThumbnailUrl is not Uri url) return;
+        var generation = ++_tintGeneration;
+        var color = await ArtColors.ForAsync(url);
+        if (generation != _tintGeneration || color is not { } c) return;
+        _aurora.SetColor(c);
     }
 
     private static Button Tab(string title, Action onClick)
@@ -95,6 +166,8 @@ public sealed class QueuePanel : Grid
 
     private void Render()
     {
+        UpdateTint();
+        _currentBars?.SetAnimating(_player.IsPlaying);
         var tab = _player.PanelTab;
         foreach (var (button, selected) in new[] { (_queueTab, tab == PanelTab.Queue), (_lyricsTab, tab == PanelTab.Lyrics) })
         {
@@ -135,6 +208,7 @@ public sealed class QueuePanel : Grid
         var scrollToCurrent = _queueKey.Length == 0 || !_queueKey.EndsWith($"|{_player.CurrentIndex}", StringComparison.Ordinal);
         _queueKey = key;
         _queueContent.Children.Clear();
+        _currentBars = null;
 
         if (_player.Current is { } current)
         {
@@ -158,7 +232,16 @@ public sealed class QueuePanel : Grid
             var isCurrent = i == _player.CurrentIndex;
             var row = new Grid { ColumnSpacing = 12, Padding = new Thickness(8, 6, 10, 6), ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }, new ColumnDefinition { Width = GridLength.Auto } } };
             var wide = track.ThumbnailAspect > 1.2;
-            row.Children.Add(Ui.Art(track.ThumbnailUrl, wide ? 64 : 44, 44, 4));
+            var art = new Grid { Width = wide ? 64 : 44, Height = 44 };
+            art.Children.Add(Ui.Art(track.ThumbnailUrl, wide ? 64 : 44, 44, 4));
+            if (isCurrent)
+            {
+                // 지금 곡: 아트가 어두워지고 막대가 선다 (Mac QueueRow)
+                _currentBars = new EqualizerBars(Theme.Accent, 3, 16) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+                _currentBars.SetAnimating(_player.IsPlaying);
+                art.Children.Add(new Border { Background = Theme.Black(0.45), CornerRadius = new CornerRadius(4), Child = _currentBars, IsHitTestVisible = false });
+            }
+            row.Children.Add(art);
             var texts = new StackPanel { Spacing = 2, VerticalAlignment = VerticalAlignment.Center };
             texts.Children.Add(Ui.Text(track.Title, 14, FontWeights.SemiBold, isCurrent ? Theme.Accent : Theme.TextPrimary));
             texts.Children.Add(Ui.Text(track.Artist, 12, FontWeights.Normal, Theme.TextSecondary));

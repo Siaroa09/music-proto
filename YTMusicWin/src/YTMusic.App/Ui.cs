@@ -46,50 +46,88 @@ public static class Theme
     public static readonly FontFamily IconFont = new("Segoe Fluent Icons, Segoe MDL2 Assets");
 }
 
-/// Segoe 아이콘 글리프
+/// <summary>
+/// 화면의 아이콘 역할 → 앱이 그린 Mac 모양 아이콘 이름 (<see cref="Symbols"/>). Mac 앱이 같은 자리에 쓰는 SF Symbol과 같은 모양이다.
+/// 메뉴(MenuFlyout)처럼 Windows가 그리는 곳은 <see cref="Ui.MenuIcon"/>로 Segoe 글꼴 아이콘을 쓴다.
+/// </summary>
 public static class Glyph
 {
-    public const string Play = "";
-    public const string Pause = "";
-    public const string Next = "";
-    public const string Previous = "";
-    public const string RepeatAll = "";
-    public const string RepeatOne = "";
-    public const string Shuffle = "";
-    public const string Back = "";
-    public const string Refresh = "";
-    public const string Volume = "";
-    public const string Mute = "";
-    public const string Home = "";
-    public const string Explore = "";
-    public const string Library = "";
-    public const string History = "";
-    public const string Radio = "";
-    public const string Clock = "";
-    public const string Chevron = "";
-    public const string Account = "";
-    public const string ChevronLeft = "\uE76B";
-    public const string Video = "\uE714";
-    public const string Lyrics = "\uE8BD";
-    public const string Queue = "\uE8FD";
-    public const string FullScreen = "\uE740";
-    public const string BackToWindow = "\uE73F";
-    public const string Close = "\uE711";
-    public const string Search = "\uE721";
-    public const string Settings = "\uE713";
-    public const string Moon = "\uE708";
-    public const string Filter = "\uE71C";
-    public const string Sort = "\uE8CB";
-    public const string Globe = "\uE774";
-    public const string SignOut = "\uE7E8";
-    public const string Keyboard = "\uE765";
-    public const string Speed = "\uEC4A";
-    public const string ChevronRight = "\uE76C";
+    public const string Play = Symbols.PlayFill;
+    public const string Pause = Symbols.PauseFill;
+    public const string Next = Symbols.ForwardEndFill;
+    public const string Previous = Symbols.BackwardEndFill;
+    public const string RepeatAll = Symbols.Repeat;
+    public const string RepeatOne = Symbols.Repeat1;
+    public const string Shuffle = Symbols.Shuffle;
+    public const string Back = Symbols.ChevronLeft;
+    public const string Refresh = Symbols.ArrowClockwise;
+    public const string Volume = Symbols.SpeakerWave2Fill;
+    public const string Mute = Symbols.SpeakerSlashFill;
+    public const string Home = Symbols.House;
+    public const string Explore = Symbols.Safari;
+    public const string Library = Symbols.BooksVertical;
+    public const string History = Symbols.Clock;
+    public const string Radio = Symbols.DotRadiowavesLeftAndRight;
+    public const string Clock = Symbols.Clock;
+    public const string Chevron = Symbols.ChevronRight;
+    public const string Account = Symbols.PersonFill;
+    public const string ChevronLeft = Symbols.ChevronLeft;
+    public const string ChevronRight = Symbols.ChevronRight;
+    public const string ChevronDown = Symbols.ChevronDown;
+    public const string Video = Symbols.PlayRectangle;
+    public const string Lyrics = Symbols.QuoteBubble;
+    public const string Queue = Symbols.ListBullet;
+    public const string FullScreen = Symbols.ArrowUpLeftAndArrowDownRight;
+    public const string BackToWindow = Symbols.ArrowDownRightAndArrowUpLeft;
+    public const string Close = Symbols.Xmark;
+    public const string Search = Symbols.Magnifyingglass;
+    public const string Settings = Symbols.Gearshape;
+    public const string Moon = Symbols.MoonZzz;
+    public const string Filter = Symbols.Sparkles;
+    public const string Equalizer = Symbols.SliderVertical3;
+    public const string Sort = Symbols.ArrowUpArrowDown;
+    public const string Globe = Symbols.Safari;
+    public const string SignOut = Symbols.RectanglePortraitAndArrowRight;
+    public const string Keyboard = Symbols.Keyboard;
+    public const string Speed = Symbols.GaugeWithDotsNeedle33Percent;
+    public const string Logo = Symbols.Waveform;
+    public const string AccountChevron = Symbols.ChevronUpChevronDown;
+    public const string OpenApp = Symbols.Macwindow;
+
+    /// 볼륨에 맞는 스피커 (0이면 음소거 모양)
+    public static string VolumeFor(double volume) => volume <= 0.001 ? Symbols.SpeakerSlashFill
+        : volume < 0.34 ? Symbols.SpeakerWave1Fill
+        : volume < 0.67 ? Symbols.SpeakerWave2Fill
+        : Symbols.SpeakerWave3Fill;
 }
 
 /// 코드로 화면을 짤 때 쓰는 작은 도우미들
 public static class Ui
 {
+    private static readonly Windows.UI.ViewManagement.UISettings SystemSettings = new();
+
+    /// <summary>Windows "애니메이션 효과" 설정. 끄면 움직임 없이 바로 바뀐다 (Mac의 Reduce Motion에 해당)</summary>
+    public static bool AnimationsEnabled => SystemSettings.AnimationsEnabled;
+
+    /// <summary>투명도를 부드럽게 바꾼다 (애니메이션을 끈 PC면 바로)</summary>
+    public static void Fade(UIElement element, double to, int milliseconds)
+    {
+        if (!AnimationsEnabled)
+        {
+            element.Opacity = to;
+            return;
+        }
+        var animation = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+        {
+            To = to,
+            Duration = TimeSpan.FromMilliseconds(milliseconds),
+            EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase { EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut },
+        };
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(animation, element);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(animation, "Opacity");
+        new Microsoft.UI.Xaml.Media.Animation.Storyboard { Children = { animation } }.Begin();
+    }
+
     public static TextBlock Text(string text, double size, FontWeight weight, Brush? brush = null, int maxLines = 1)
     {
         var block = new TextBlock
@@ -105,12 +143,53 @@ public static class Ui
         return block;
     }
 
-    public static FontIcon Icon(string glyph, double size, Brush? brush = null) => new()
+    /// <summary>아이콘 색 바꾸기 (글꼴 아이콘이든 그린 아이콘이든)</summary>
+    public static void SetIconBrush(FrameworkElement icon, Brush brush)
     {
-        Glyph = glyph,
+        switch (icon)
+        {
+            case DrawnIcon drawn: drawn.Brush = brush; break;
+            case IconElement element: element.Foreground = brush; break;
+        }
+    }
+
+    /// <summary>
+    /// 아이콘. <paramref name="glyph"/>가 <see cref="Symbols"/> 이름이면 앱이 그린 Mac 모양 아이콘, 아니면 Segoe 글꼴 글자.
+    /// <paramref name="size"/>는 글꼴 크기 기준이다 (Mac의 .font(size:)와 같은 값). 그린 아이콘은 24칸 상자라 4/3배로 그린다.
+    /// </summary>
+    public static FrameworkElement Icon(string glyph, double size, Brush? brush = null)
+    {
+        if (Symbols.TryGet(glyph, out _)) return new DrawnIcon(glyph, size * 4 / 3, brush ?? Theme.TextPrimary);
+        return new FontIcon { Glyph = glyph, FontFamily = Theme.IconFont, FontSize = size, Foreground = brush ?? Theme.TextPrimary };
+    }
+
+    /// <summary>아이콘 바꿔 끼우기 (재생↔일시정지, 반복↔한 곡 반복)</summary>
+    public static void SetIcon(FrameworkElement icon, string glyph)
+    {
+        switch (icon)
+        {
+            case DrawnIcon drawn: drawn.Symbol = glyph; break;
+            case FontIcon font: font.Glyph = glyph; break;
+        }
+    }
+
+    /// <summary>메뉴 아이콘: 메뉴는 Windows가 그려서 그린 아이콘을 못 넣는다. 같은 역할의 Segoe 글자를 쓴다.</summary>
+    public static FontIcon MenuIcon(string symbol) => new()
+    {
         FontFamily = Theme.IconFont,
-        FontSize = size,
-        Foreground = brush ?? Theme.TextPrimary,
+        Glyph = symbol switch
+        {
+            Symbols.Gearshape => "\uE713",
+            Symbols.MoonZzz or Symbols.MoonZzzFill => "\uE708",
+            Symbols.GaugeWithDotsNeedle33Percent => "\uEC4A",
+            Symbols.Sparkles => "\uE71C",
+            Symbols.Safari => "\uE774",
+            Symbols.RectanglePortraitAndArrowRight => "\uE7E8",
+            Symbols.Keyboard => "\uE765",
+            Symbols.ArrowUpLeftAndArrowDownRight => "\uE740",
+            Symbols.PersonFill or Symbols.PersonCropCircle => "\uE77B",
+            _ => "\uE10C",
+        },
     };
 
     /// 둥근 모서리 아트 (이미지가 없으면 옅은 바탕)
@@ -223,15 +302,81 @@ public static class Ui
         return button;
     }
 
-    /// 가로로 넘기는 줄 (스크롤 막대 없이)
-    public static ScrollViewer HorizontalScroller(UIElement content) => new()
+    /// <summary>
+    /// 가로로 넘기는 줄 (스크롤 막대 없이). 마우스 휠은 Mac과 같이:
+    /// 그냥 굴리면 줄 위에 포인터가 있어도 페이지가 세로로 움직이고, Shift를 누르고 굴리거나 휠을 옆으로 기울이면 이 줄이 가로로 넘어간다.
+    /// (WinUI 가로 스크롤 상자는 세로 휠을 가로로 바꿔 먹어서, 선반 위에서는 페이지가 내려가지 않았다.) 터치패드·터치는 그대로 둔다.
+    /// </summary>
+    public static ScrollViewer HorizontalScroller(UIElement content)
     {
-        Content = content,
-        HorizontalScrollMode = ScrollMode.Enabled,
-        HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
-        VerticalScrollMode = ScrollMode.Disabled,
-        VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
-    };
+        var scroller = new ScrollViewer
+        {
+            Content = content,
+            HorizontalScrollMode = ScrollMode.Enabled,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Hidden,
+            VerticalScrollMode = ScrollMode.Disabled,
+            VerticalScrollBarVisibility = ScrollBarVisibility.Disabled,
+        };
+        // 휠 이벤트는 안쪽(내용)에서 먼저 받는다: 여기서 처리했다고 표시하면 가로 상자는 휠을 먹지 않는다
+        content.PointerWheelChanged += (_, e) => RouteWheel(scroller, e);
+        return scroller;
+    }
+
+    /// 휠 한 칸(120)에 움직일 거리
+    private const double WheelStep = 100;
+
+    private static void RouteWheel(ScrollViewer row, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
+    {
+        var point = e.GetCurrentPoint(row);
+        if (point.PointerDeviceType != Microsoft.UI.Input.PointerDeviceType.Mouse) return;
+        var delta = point.Properties.MouseWheelDelta;
+        if (delta == 0) return;
+        var shift = (e.KeyModifiers & Windows.System.VirtualKeyModifiers.Shift) != 0;
+        if (point.Properties.IsHorizontalMouseWheel || shift)
+        {
+            // 옆으로 기울이면 그 방향으로, Shift+아래로 굴리면 오른쪽으로
+            var dx = point.Properties.IsHorizontalMouseWheel ? delta : -delta;
+            ScrollBy(row, horizontal: true, dx / 120.0 * WheelStep);
+        }
+        else if (PageScroller(row) is { } page)
+        {
+            ScrollBy(page, horizontal: false, -delta / 120.0 * WheelStep);
+        }
+        e.Handled = true;
+    }
+
+    /// 가로 줄을 품은 바깥 세로 스크롤 상자 (페이지)
+    private static ScrollViewer? PageScroller(DependencyObject from)
+    {
+        for (var node = VisualTreeHelper.GetParent(from); node != null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is ScrollViewer { VerticalScrollMode: not ScrollMode.Disabled } scroller) return scroller;
+        }
+        return null;
+    }
+
+    /// 빠르게 여러 칸 굴리면 움직이는 중인 목표에 이어서 더한다 (애니메이션 중간 위치에서 다시 재지 않게)
+    private sealed class WheelTarget
+    {
+        public double Offset;
+        public long At;
+    }
+
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<ScrollViewer, WheelTarget> WheelTargets = new();
+
+    private static void ScrollBy(ScrollViewer scroller, bool horizontal, double amount)
+    {
+        var target = WheelTargets.GetOrCreateValue(scroller);
+        var now = Environment.TickCount64;
+        var current = horizontal ? scroller.HorizontalOffset : scroller.VerticalOffset;
+        var from = now - target.At < 300 ? target.Offset : current;
+        var max = horizontal ? scroller.ScrollableWidth : scroller.ScrollableHeight;
+        var next = Math.Clamp(from + amount, 0, max);
+        target.Offset = next;
+        target.At = now;
+        if (horizontal) scroller.ChangeView(next, null, null, false);
+        else scroller.ChangeView(null, next, null, false);
+    }
 
     public static string Clock(double seconds)
     {

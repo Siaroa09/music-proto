@@ -40,10 +40,10 @@ public sealed partial class SettingsWindow : Window
     /// <summary>탭 키(AppSettings.SettingsTab에 저장, Mac과 같은 값) · 이름 · Segoe 아이콘</summary>
     private static readonly (string Key, string Title, string Glyph)[] TabList =
     [
-        ("general", "일반", "\uE713"),
-        ("sound", "소리", "\uE767"),
-        ("lyrics", "가사", "\uE8BD"),
-        ("focus", "집중 모드", "\uE740"),
+        ("general", "일반", Glyph.Settings),
+        ("sound", "소리", Glyph.Equalizer),
+        ("lyrics", "가사", Glyph.Lyrics),
+        ("focus", "집중 모드", Glyph.FullScreen),
     ];
 
     /// <summary>전체화면에서 위쪽 막대를 숨기기까지 (초, 0이면 숨기지 않기) — Mac Picker와 같은 네 가지</summary>
@@ -139,7 +139,7 @@ public sealed partial class SettingsWindow : Window
             VerticalAlignment = VerticalAlignment.Center,
             Children =
             {
-                Ui.Icon("\uE713", 12, Theme.TextSecondary),
+                Ui.Icon(Glyph.Settings, 12, Theme.TextSecondary),
                 Ui.Text("설정", 12, FontWeights.Normal, Theme.TextSecondary),
             },
         });
@@ -260,17 +260,12 @@ public sealed partial class SettingsWindow : Window
 
     // MARK: 탭
 
-    private sealed record TabParts(Button Button, IconElement Icon, TextBlock Label);
+    private sealed record TabParts(Button Button, FrameworkElement Icon, TextBlock Label);
 
     private TabParts TabButton(string key, string title, string glyph)
     {
-        // 소리·가사 아이콘은 글꼴에 없을 수 있어 앱이 직접 그린 것으로 (Icons)
-        IconElement icon = key switch
-        {
-            "sound" => Icons.Get(Icons.Names.Equalizer, 18, Theme.TextSecondary),
-            "lyrics" => Icons.Get(Icons.Names.Lyrics, 18, Theme.TextSecondary),
-            _ => Ui.Icon(glyph, 18, Theme.TextSecondary),
-        };
+        // Mac 설정 탭과 같은 모양의 그린 아이콘
+        var icon = Ui.Icon(glyph, 15, Theme.TextSecondary);
         icon.HorizontalAlignment = HorizontalAlignment.Center;
         var label = Ui.Text(title, 12, FontWeights.Medium, Theme.TextSecondary);
         label.HorizontalAlignment = HorizontalAlignment.Center;
@@ -301,7 +296,7 @@ public sealed partial class SettingsWindow : Window
         {
             var selected = key == tab;
             parts.Button.Background = selected ? Theme.Fill : Theme.Transparent;
-            parts.Icon.Foreground = selected ? Theme.Accent : Theme.TextSecondary;
+            Ui.SetIconBrush(parts.Icon, selected ? Theme.Accent : Theme.TextSecondary);
             parts.Label.Foreground = selected ? Theme.TextPrimary : Theme.TextSecondary;
         }
         _scroller.ChangeView(null, 0, null, true);

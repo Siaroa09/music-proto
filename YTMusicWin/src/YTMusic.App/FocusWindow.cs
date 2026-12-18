@@ -89,15 +89,12 @@ public sealed class FocusWindow : Window
     /// 이 창에서만 쓰는 Segoe 글리프 (Segoe Fluent Icons와 MDL2 Assets 둘 다 있는 것)
     private static class FocusGlyph
     {
-        public const string Lyrics = "\uE8BD";       // Message (말풍선)
-        public const string FullScreen = "\uE740";
-        public const string BackToWindow = "\uE73F";
-        public const string Queue = "\uE8FD";        // BulletedList
-        public const string Close = "\uE711";        // Cancel
-        public const string ChevronDown = "\uE70D";
-        public const string Volume1 = "\uE993";
-        public const string Volume2 = "\uE994";
-        public const string Volume3 = "\uE995";
+        public const string Lyrics = Glyph.Lyrics;
+        public const string FullScreen = Glyph.FullScreen;
+        public const string BackToWindow = Glyph.BackToWindow;
+        public const string Queue = Glyph.Queue;
+        public const string Close = Glyph.Close;
+        public const string ChevronDown = Glyph.ChevronDown;
     }
 
     // MARK: 화면
@@ -120,7 +117,10 @@ public sealed class FocusWindow : Window
         },
     };
     /// 바탕 아트. 창보다 크게 깔아 가장자리가 안 보이게.
-    private readonly Border _backdrop = new() { Margin = new Thickness(-80), Opacity = 0.4, IsHitTestVisible = false };
+    private readonly Border _backdrop = new() { Margin = new Thickness(-80), Opacity = 0.6, IsHitTestVisible = false };
+    /// 아트 색 빛 (Mac 집중 모드 바탕의 Aurora, 0.28)
+    private readonly Aurora _aurora = new() { Opacity = 0.28 };
+    private int _tintGeneration;
 
     // 위쪽 막대: [전체화면일 때 닫기] [끌어서 창 옮기기] [볼륨] [창 단추 자리]
     private readonly Grid _topBar = new();
@@ -128,8 +128,8 @@ public sealed class FocusWindow : Window
     private readonly ColumnDefinition _captionColumn = new() { Width = new GridLength(144) };
     private readonly Button _closeButton;
     /// 볼륨 스피커: 글꼴의 볼륨 글자(E992–E995)는 Windows 10에 없을 수 있어 앱이 그린 아이콘으로 (Icons)
-    private readonly Border _volumeIcon = new() { Child = Icons.Get(Icons.Names.Volume3, 14, Theme.TextSecondary) };
-    private string _volumeIconName = Icons.Names.Volume3;
+    private readonly Border _volumeIcon = new() { Child = Ui.Icon(Glyph.VolumeFor(1), 13, Theme.TextSecondary) };
+    private string _volumeIconName = Glyph.VolumeFor(1);
     private readonly Slider _volume = new()
     {
         Minimum = 0,
@@ -208,7 +208,7 @@ public sealed class FocusWindow : Window
         IsHitTestVisible = false,
     };
     private readonly Button _playPause;
-    private readonly FontIcon _playIcon = Ui.Icon(Glyph.Play, 24, Theme.Black(1));
+    private readonly FrameworkElement _playIcon = Ui.Icon(Glyph.Play, 24, Theme.Black(1));
     private readonly ProgressRing _buffering = new()
     {
         IsActive = false,
@@ -285,8 +285,10 @@ public sealed class FocusWindow : Window
 
         var shade = new Border { Background = ShadeBrush(), IsHitTestVisible = false };
         Grid.SetRowSpan(_backdrop, 2);
+        Grid.SetRowSpan(_aurora, 2);
         Grid.SetRowSpan(shade, 2);
         _root.Children.Add(_backdrop);
+        _root.Children.Add(_aurora);
         _root.Children.Add(shade);
         _root.Children.Add(BuildTopBar());
         BuildStage();
@@ -638,10 +640,11 @@ public sealed class FocusWindow : Window
         if (track?.VideoId != _shownVideoId) ShowTrack(track);
 
         var playing = _player.IsPlaying;
+        _aurora.SetAnimating(playing);
         if (playing != _shownPlaying)
         {
             _shownPlaying = playing;
-            _playIcon.Glyph = playing ? Glyph.Pause : Glyph.Play;
+            Ui.SetIcon(_playIcon, playing ? Glyph.Pause : Glyph.Play);
             // 재생 삼각형은 살짝 오른쪽에 둬야 가운데로 보인다
             _playIcon.Margin = new Thickness(playing ? 0 : 3, 0, 0, 0);
             var label = playing ? "일시정지" : "재생";
@@ -665,8 +668,8 @@ public sealed class FocusWindow : Window
         if (repeat != _shownRepeat)
         {
             _shownRepeat = repeat;
-            _repeatButton.Icon.Glyph = repeat == RepeatMode.One ? Glyph.RepeatOne : Glyph.RepeatAll;
-            _repeatButton.Icon.Foreground = repeat == RepeatMode.Off ? Theme.TextSecondary : Theme.Accent;
+            Ui.SetIcon(_repeatButton.Icon, repeat == RepeatMode.One ? Glyph.RepeatOne : Glyph.RepeatAll);
+            Ui.SetIconBrush(_repeatButton.Icon, repeat == RepeatMode.Off ? Theme.TextSecondary : Theme.Accent);
             _repeatDot.Opacity = repeat == RepeatMode.Off ? 0 : 1;
             var state = repeat switch
             {
@@ -700,6 +703,7 @@ public sealed class FocusWindow : Window
                 ImageSource = new BitmapImage(url) { DecodePixelWidth = 32, DecodePixelType = DecodePixelType.Physical },
                 Stretch = Stretch.UniformToFill,
             };
+            _ = TintAsync(url);
         }
         else
         {
@@ -708,6 +712,13 @@ public sealed class FocusWindow : Window
         }
         _ = ShowTitleAsync(track);
         LayoutStage();
+    }
+
+    private async Task TintAsync(Uri url)
+    {
+        var generation = ++_tintGeneration;
+        var color = await ArtColors.ForAsync(url);
+        if (generation == _tintGeneration && color is { } c) _aurora.SetColor(c);
     }
 
     /// 곡이 바뀌면 제목이 잠깐 사라졌다가 새 제목으로 나타난다
@@ -732,11 +743,11 @@ public sealed class FocusWindow : Window
     private void SyncVolume()
     {
         var volume = _player.Volume;
-        var iconName = Icons.VolumeName(volume);
+        var iconName = Glyph.VolumeFor(volume);
         if (iconName != _volumeIconName)
         {
             _volumeIconName = iconName;
-            _volumeIcon.Child = Icons.Get(iconName, 14, Theme.TextSecondary);
+            _volumeIcon.Child = Ui.Icon(iconName, 13, Theme.TextSecondary);
         }
         var target = volume * 100;
         if (Math.Abs(_volume.Value - target) < 0.51) return;
@@ -884,7 +895,7 @@ public sealed class FocusWindow : Window
     private void ApplyPresenter()
     {
         _isFullScreen = _appWindow.Presenter.Kind == AppWindowPresenterKind.FullScreen;
-        _fullScreenButton.Icon.Glyph = _isFullScreen ? FocusGlyph.BackToWindow : FocusGlyph.FullScreen;
+        Ui.SetIcon(_fullScreenButton.Icon, _isFullScreen ? FocusGlyph.BackToWindow : FocusGlyph.FullScreen);
         _fullScreenButton.SetLabel(_isFullScreen ? "전체화면 끝내기 (F11)" : "전체화면 (F11)");
         _closeButton.Visibility = _isFullScreen ? Visibility.Visible : Visibility.Collapsed;
         UpdateCaptionInset();
@@ -1456,7 +1467,7 @@ public sealed class FocusWindow : Window
         private readonly Ellipse _disc;
         private readonly Brush _iconBrush;
         /// 화면에 보이는 아이콘 (글꼴 Icon이거나 앱이 그린 것)
-        private readonly IconElement _shown;
+        private readonly FrameworkElement _shown;
 
         /// <param name="drawn">글꼴 대신 앱이 그린 아이콘 이름 (Icons.Names)</param>
         public RoundButton(string glyph, string label, double size, double iconSize, Brush? iconBrush = null, string? drawn = null)
@@ -1465,7 +1476,7 @@ public sealed class FocusWindow : Window
             Icon = Ui.Icon(glyph, iconSize, _iconBrush);
             Icon.HorizontalAlignment = HorizontalAlignment.Center;
             Icon.VerticalAlignment = VerticalAlignment.Center;
-            _shown = drawn != null ? Icons.Get(drawn, iconSize, _iconBrush) : Icon;
+            _shown = Icon; // 글꼴 대신 그린 아이콘 (Mac 모양)
             _disc = new Ellipse { Width = size, Height = size, Fill = Theme.Transparent, IsHitTestVisible = false };
             Face = new Grid { Width = size, Height = size, Children = { _disc, _shown } };
             Button = Ui.CircleButton(glyph, label, size, () => Clicked?.Invoke());
@@ -1478,13 +1489,13 @@ public sealed class FocusWindow : Window
 
         public Button Button { get; }
         public Grid Face { get; }
-        public FontIcon Icon { get; }
+        public FrameworkElement Icon { get; }
         public event Action? Clicked;
 
         public void SetActive(bool active)
         {
             _disc.Fill = active ? Theme.TextPrimary : Theme.Transparent;
-            _shown.Foreground = active ? Theme.Black(1) : _iconBrush;
+            Ui.SetIconBrush(_shown, active ? Theme.Black(1) : _iconBrush);
             AutomationProperties.SetItemStatus(Button, active ? "켜짐" : "꺼짐");
         }
 

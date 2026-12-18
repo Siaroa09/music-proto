@@ -89,6 +89,28 @@ public static class Icons
         return icon;
     }
 
+    /// <summary>이 파일의 그림 이름 → 같은 역할의 Mac 모양 아이콘 (<see cref="Symbols"/>). 메뉴가 아닌 화면은 이쪽을 쓴다.</summary>
+    public static string Symbol(string name) => name switch
+    {
+        Names.None => Symbols.CircleSlash,
+        Names.Hall => Symbols.BuildingColumns,
+        Names.Arena => Symbols.MusicMic,
+        Names.Note => Symbols.MusicNoteHouse,
+        Names.Wave => Symbols.Waveform,
+        Names.Bell => Symbols.Bell,
+        Names.Radio => Symbols.Radio,
+        Names.Phone => Symbols.Phone,
+        Names.Disc => Symbols.Opticaldisc,
+        Names.Door => Symbols.DoorLeftHandClosed,
+        Names.Drop => Symbols.Drop,
+        Names.Headphones => Symbols.Headphones,
+        Names.Mic => Symbols.MusicMicrophone,
+        Names.Lyrics => Symbols.QuoteBubble,
+        Names.Equalizer => Symbols.SliderVertical3,
+        Names.Filter => Symbols.Sparkles,
+        _ => Symbols.CircleSlash,
+    };
+
     /// <summary>볼륨에 맞는 스피커 아이콘 (0이면 음소거 모양)</summary>
     public static string VolumeName(double volume) => volume <= 0.001 ? Names.Volume0 : volume < 0.34 ? Names.Volume1 : volume < 0.67 ? Names.Volume2 : Names.Volume3;
 }

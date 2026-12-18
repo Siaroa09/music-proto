@@ -91,7 +91,7 @@ public sealed partial class SettingsWindow
         var presetButtons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Children = { _savePreset, _deletePreset } };
 
         var title = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        title.Children.Add(Icons.Get(Icons.Names.Equalizer, 18, Theme.TextSecondary));
+        title.Children.Add(Ui.Icon(Glyph.Equalizer, 13.5, Theme.TextSecondary));
         title.Children.Add(Label("이퀄라이저"));
         return Section("이퀄라이저", Card(
                 Row(title, _eqOn),
@@ -205,7 +205,7 @@ public sealed partial class SettingsWindow
         var amountControl = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10, Children = { _amount, _amountText } };
 
         var amountLabel = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 10 };
-        amountLabel.Children.Add(Icons.Get(Icons.Names.Filter, 18, Theme.TextSecondary));
+        amountLabel.Children.Add(Ui.Icon(Glyph.Filter, 13.5, Theme.TextSecondary));
         amountLabel.Children.Add(Label("세기"));
         return Section("필터", Card(content, Row(amountLabel, amountControl)), _effectNote);
     }
@@ -217,7 +217,7 @@ public sealed partial class SettingsWindow
         var tiles = new VariableSizedWrapGrid { Orientation = Orientation.Horizontal, ItemWidth = 128, ItemHeight = 70 };
         foreach (var effect in effects)
         {
-            var icon = Icons.Get(effect.Icon, 22, Theme.TextSecondary);
+            var icon = Ui.Icon(Icons.Symbol(effect.Icon), 16.5, Theme.TextSecondary);
             var label = Ui.Text(effect.Title, 12, FontWeights.Medium, Theme.TextSecondary);
             label.HorizontalAlignment = HorizontalAlignment.Center;
             var tile = new Button
@@ -310,9 +310,9 @@ public sealed partial class SettingsWindow
             var selected = id == current.Id;
             tile.Background = selected ? Theme.Fill : Theme.Transparent;
             tile.BorderBrush = selected ? Theme.Accent : Theme.Divider;
-            if (tile.Content is StackPanel { Children: [IconElement icon, TextBlock label] })
+            if (tile.Content is StackPanel { Children: [FrameworkElement icon, TextBlock label] })
             {
-                icon.Foreground = selected ? Theme.Accent : Theme.TextSecondary;
+                Ui.SetIconBrush(icon, selected ? Theme.Accent : Theme.TextSecondary);
                 label.Foreground = selected ? Theme.TextPrimary : Theme.TextSecondary;
             }
         }

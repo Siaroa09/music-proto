@@ -75,8 +75,7 @@ public sealed class PlaylistSection : Grid
     private static Button Small(string glyph, string label, Action onClick)
     {
         var button = Ui.CircleButton(glyph, label, 26, onClick);
-        ((FontIcon)button.Content).FontSize = 12;
-        ((FontIcon)button.Content).Foreground = Theme.TextSecondary;
+        button.Content = Ui.Icon(glyph, 12, Theme.TextSecondary);
         return button;
     }
 

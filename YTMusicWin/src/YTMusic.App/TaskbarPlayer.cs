@@ -215,9 +215,9 @@ public static class TaskbarPlayer
         private readonly TextBlock _title;
         private readonly TextBlock _artist;
         private readonly Button _playButton;
-        private readonly FontIcon _playIcon;
+        private readonly FrameworkElement _playIcon;
         private readonly Button _nextButton;
-        private readonly FontIcon _nextIcon;
+        private readonly FrameworkElement _nextIcon;
         private readonly Border _progress;
 
         // 작업 표시줄 (탐색기가 다시 시작되면 핸들이 바뀌어서 그때마다 다시 찾는다)
@@ -301,7 +301,7 @@ public static class TaskbarPlayer
             AutomationProperties.SetName(_playButton, "재생");
             _nextButton = ControlButton(Glyph.Next, "다음 곡", player.Next, out _nextIcon);
             var focus = ControlButton(Glyph.FullScreen, "집중 모드", toggleFocus, out var focusIcon, 12);
-            focusIcon.Foreground = _textSecondary;
+            Ui.SetIconBrush(focusIcon, _textSecondary);
             var buttons = new StackPanel
             {
                 Orientation = Orientation.Horizontal,
@@ -372,7 +372,7 @@ public static class TaskbarPlayer
         }
 
         /// 32×32 단추: 포인터를 올리면 옅은 동그란 바탕
-        private Button ControlButton(string glyph, string label, Action action, out FontIcon icon, double glyphSize = 13)
+        private Button ControlButton(string glyph, string label, Action action, out FrameworkElement icon, double glyphSize = 13)
         {
             icon = Ui.Icon(glyph, glyphSize, _text);
             var button = new Button
@@ -484,7 +484,7 @@ public static class TaskbarPlayer
             if (playing != _shownPlaying)
             {
                 _shownPlaying = playing;
-                _playIcon.Glyph = playing ? Glyph.Pause : Glyph.Play;
+                Ui.SetIcon(_playIcon, playing ? Glyph.Pause : Glyph.Play);
                 // 재생 삼각형은 살짝 오른쪽에 둬야 가운데로 보인다
                 _playIcon.Margin = new Thickness(playing ? 0 : 1.5, 0, 0, 0);
                 var label = playing ? "일시정지" : "재생";

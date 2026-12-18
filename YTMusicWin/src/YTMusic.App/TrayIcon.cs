@@ -509,7 +509,7 @@ public static class TrayIcon
         private static readonly double PopupHeight = RowHeights.Sum() + Inset * 2;
         /// 창이 아이콘·작업 표시줄과 떨어지는 틈 (Windows 11 알림 영역 플라이아웃과 비슷하게)
         private const double ScreenGap = 12;
-        private const string OpenAppGlyph = "\uE8A7"; // OpenInNewWindow
+        private const string OpenAppGlyph = Glyph.OpenApp;
 
         private readonly PlayerController _player;
         private readonly Action<MiniPlayerWindow> _onClosed;
@@ -539,9 +539,9 @@ public static class TrayIcon
         private readonly TextBlock _total = Ui.Text("0:00", 11, FontWeights.Medium, Theme.TextTertiary);
         private readonly Button _previous;
         private readonly Button _playPause;
-        private readonly FontIcon _playIcon = Ui.Icon(Glyph.Play, 16, Theme.Black(1));
+        private readonly FrameworkElement _playIcon = Ui.Icon(Glyph.Play, 16, Theme.Black(1));
         private readonly Button _next;
-        private readonly FontIcon _nextIcon = Ui.Icon(Glyph.Next, 36 * 0.4);
+        private readonly FrameworkElement _nextIcon = Ui.Icon(Glyph.Next, 36 * 0.4);
         private readonly Slider _volume = new()
         {
             Minimum = 0,
@@ -724,8 +724,8 @@ public static class TrayIcon
                 if (_updatingVolume) return;
                 _player.SetVolume(e.NewValue / 100);
             };
-            var low = Ui.Icon("\uE993", 12, Theme.TextTertiary);
-            var high = Ui.Icon("\uE995", 12, Theme.TextTertiary);
+            var low = Ui.Icon(Symbols.SpeakerFill, 12, Theme.TextTertiary);
+            var high = Ui.Icon(Symbols.SpeakerWave3Fill, 12, Theme.TextTertiary);
             low.VerticalAlignment = VerticalAlignment.Center;
             high.VerticalAlignment = VerticalAlignment.Center;
             var grid = new Grid
@@ -890,7 +890,7 @@ public static class TrayIcon
             if (playing != _shownPlaying)
             {
                 _shownPlaying = playing;
-                _playIcon.Glyph = playing ? Glyph.Pause : Glyph.Play;
+                Ui.SetIcon(_playIcon, playing ? Glyph.Pause : Glyph.Play);
                 // 재생 삼각형은 살짝 오른쪽에 둬야 가운데로 보인다
                 _playIcon.Margin = new Thickness(playing ? 0 : 2, 0, 0, 0);
                 var label = playing ? "일시정지" : "재생";
