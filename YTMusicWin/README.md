@@ -18,7 +18,7 @@ Mac 버전(`YTMusicProto`, SwiftUI)과 같은 YouTube Music 클라이언트의 W
 
 앞 단계가 안 되면 뒤 단계도 안 되니 순서대로 봐 주세요.
 
-1. **실행·로그인:** `dotnet run`으로 창이 뜨는지, WebView2 로그인 창에서 Google이 막지 않는지("안전하지 않은 브라우저"), 로그인 뒤 홈 추천과 사이드바 프로필(사진·이름)이 뜨는지
+1. **실행·로그인:** 릴리스의 `MusicProto-win-Setup.exe`로 설치해서(또는 `dotnet run`) 창이 뜨는지, WebView2 로그인 창에서 Google이 막지 않는지("안전하지 않은 브라우저"), 로그인 뒤 홈 추천과 사이드바 프로필(사진·이름)이 뜨는지
 2. **숨은 재생:** 곡을 누르면 소리가 나는지, 재생 막대 시간이 흐르는지, 곡이 끝나면 다음 곡으로 넘어가는지
 3. **볼륨:** 볼륨을 많이 줄이고 앱을 껐다 켠 뒤 곡을 틀어도 줄인 크기로 나오는지
 4. **다음/이전·미디어 키:** 재생 막대 버튼, Ctrl+←/→, 키보드 미디어 키가 앱의 큐대로 넘어가는지
@@ -33,6 +33,7 @@ Mac 버전(`YTMusicProto`, SwiftUI)과 같은 YouTube Music 클라이언트의 W
 13. **아이콘:** 작업 표시줄·창 제목 막대에 Music Proto 아이콘, 가사·볼륨·필터 아이콘이 빈 네모 없이 보이는지
 14. **이퀄라이저·필터:** 설정 › 소리에서 이퀄라이저를 켜고 "베이스 부스트"를 고르면 저음이 커지는지, 필터 "전화"·"성당"·"노래방"이 들리게 바뀌는지, 설정 › 소리 맨 아래 상태가 "켜짐"인지. 소리가 끊기면 상태가 "원래 소리로 돌렸어요"로 바뀌고 소리가 돌아와야 해요.
 15. **작업 표시줄 플레이어:** 곡을 틀면 작업 표시줄 알림 영역 왼쪽에 작은 플레이어가 붙는지, 작업 표시줄을 눌러도 가려지지 않는지, 전체화면 영상을 볼 때는 숨는지
+17. **자동 업데이트:** Setup.exe로 설치한 뒤 설정 › 일반 › 버전에 0.2.0이 보이는지, "업데이트 확인"이 "최신 버전이에요"라고 하는지 (다음 버전이 나오면 켤 때 받아 두는지)
 16. **트레이 아이콘:** 알림 영역의 Music Proto 아이콘을 누르면 작은 플레이어, 오른쪽 클릭하면 메뉴(재생·다음·이전·집중 모드·앱 열기·설정·종료)
 
 ### 들어 있는 것
@@ -91,6 +92,14 @@ PC가 ARM이면 자동으로 `win-arm64`, 아니면 `win-x64`로 빌드해요.
 
 로그인 쿠키는 `%LOCALAPPDATA%\MusicProto\WebView2`에 남아서 껐다 켜도 로그인이 유지돼요. 로그아웃하면 지워져요.
 설정(볼륨·반복·재생 속도·가사 스위치 등)은 `%LOCALAPPDATA%\MusicProto\settings.json`에 있어요. 지우면 처음 값으로 돌아가요.
+
+## 설치와 자동 업데이트 (2026-12-18)
+
+- [릴리스](https://github.com/Siaroa09/music-proto/releases/latest)의 **`MusicProto-win-Setup.exe`**로 설치해요. GitHub Actions가 진짜 Windows에서 .NET·Windows App SDK 런타임까지 넣어 빌드한 거라 따로 설치할 게 없어요(WebView2 런타임만). 서명하지 않은 exe라서 "Windows의 PC 보호" 창이 뜨면 "추가 정보 → 실행".
+- **자동 업데이트(Velopack):** 설치한 앱은 켤 때 GitHub 릴리스를 확인해서 새 버전을 뒤에서 받아 두고, 다음에 켤 때 바꿔요. 받아 두면 본문 아래에 "지금 다시 시작" 알림이 떠요. 설정 › 일반 › 버전에 지금 버전과 "업데이트 확인"이 있어요. `MusicProto-win-Portable.zip`(설치 없이 풀어 쓰는 판)이나 개발 중 실행은 업데이트하지 않아요.
+- **빌드 흐름(`.github/workflows/windows.yml`):** main에 Windows 코드가 올라오면 Windows에서 빌드만 해서 깨지지 않았는지 봐요(결과는 Actions 아티팩트). 릴리스가 발행되면 그 태그 버전으로 빌드해 `vpk pack`으로 설치 파일·전체/차이 패키지·`releases.win.json`을 만들어 그 릴리스에 붙여요.
+- 확인함: GitHub Actions(Windows)에서 런타임 포함 빌드가 성공했고(main 푸시, v0.2.0 릴리스 둘 다), v0.2.0 릴리스에 `MusicProto-win-Setup.exe`(약 100MB)·`MusicProto-0.2.0-full.nupkg`·`MusicProto-win-Portable.zip`·`releases.win.json`(버전 0.2.0)이 붙었어요. **설치·실행·업데이트 자체는 Windows에서 아직 해 보지 않았어요.**
+- 예전 `v0.1.0-win-preview`(Mac에서 만든 zip)는 Windows App Runtime을 따로 깔아야 하는 판이라, 이제는 v0.2.0 설치 파일을 쓰면 돼요.
 
 ## exe 만들기
 
@@ -167,6 +176,8 @@ cmp swift.txt cs.txt
 | `src/YTMusic.App/TaskbarPlayer.cs` | 작업 표시줄 플레이어 |
 | `src/YTMusic.App/TrayIcon.cs` | 알림 영역 아이콘과 작은 플레이어·메뉴 |
 | `scripts/build-exe.ps1` | Windows에서 exe·zip 만들기 (런타임 포함) |
+| `src/YTMusic.App/AppUpdates.cs` | 자동 업데이트 (Velopack, GitHub 릴리스) |
+| `../.github/workflows/windows.yml` | GitHub Actions: Windows 빌드, 릴리스 때 Velopack 묶음 |
 
 ## 주의
 
