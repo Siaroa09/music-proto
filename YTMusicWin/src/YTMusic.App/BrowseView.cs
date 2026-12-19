@@ -59,6 +59,12 @@ public sealed class BrowseView : Grid
         RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0),
     };
     private bool _stickyChipsShown;
+    /// 칩 줄 머리 (고른 칩만 바뀌면 다시 만들지 않고 흰 바탕을 미끄러뜨린다)
+    private StackPanel? _chipHeader;
+    private TextBlock? _chipTitle;
+    private string? _chipKey;
+    private readonly List<(Button Button, string Title)> _chipButtons = [];
+    private readonly Border _chipHighlight = new() { Height = 34, CornerRadius = new CornerRadius(8), Background = Theme.TextPrimary, HorizontalAlignment = HorizontalAlignment.Left, Width = 0, Opacity = 0, IsHitTestVisible = false };
     private double _shownProgress = -1;
     private readonly TextBlock _topTitle = Ui.Text("", 17, FontWeights.Bold);
     private readonly Button _refresh;
@@ -215,8 +221,18 @@ public sealed class BrowseView : Grid
         for (var i = _renderedShelves; i < _model.Shelves.Count; i++)
         {
             var view = BuildShelf(_model.Shelves[i]);
-            if (i < 6) view.Transitions = [new EntranceThemeTransition { FromVerticalOffset = 22, IsStaggeringEnabled = true }];
             _shelves.Children.Add(view);
+            // Mac ShelfEntrance: 처음 선반 묶음(6개까지)은 0.07초 간격으로 22 아래에서 떠오르고(스프링 0.6초),
+            // 이어받기로 붙는 선반은 조용히 나타난다 (0.25초)
+            if (i < 6)
+            {
+                Motion.Y(view, 0, Curve.Spring(0.6, 0.86), i * 0.07, from: 22);
+                Motion.Opacity(view, 1, Curve.Spring(0.6, 0.86), i * 0.07, from: 0);
+            }
+            else
+            {
+                Motion.Opacity(view, 1, Curve.EaseOut(0.25), from: 0);
+            }
         }
         _renderedShelves = _model.Shelves.Count;
         UpdateNowPlaying();
@@ -234,18 +250,94 @@ public sealed class BrowseView : Grid
                 if (HasTrackTable) BuildStickyBar(collection.Value);
                 return new CollectionHeaderView(collection.Value, _context, HasTrackTable ? NewTrackControls(220, false) : null);
         }
+        var chipKey = string.Join("|", _model.Chips.Select(c => c.Title));
+        if (_chipHeader != null && _model.Chips.Count > 0 && chipKey == _chipKey)
+        {
+            // 같은 칩 줄에서 고른 칩만 바뀜: 머리를 그대로 두고 흰 바탕이 새 칩으로 미끄러진다 (Mac chipSelection, 스프링 0.38초)
+            _chipTitle!.Text = DisplayTitle;
+            Motion.Opacity(_chipTitle, 1, Curve.EaseOut(0.2), from: 0);
+            PaintChips(animated: true);
+            BuildStickyChips();
+            return _chipHeader;
+        }
         var header = new StackPanel { Spacing = 22, Padding = new Thickness(Theme.ContentInset, 64, Theme.ContentInset, 30) };
-        header.Children.Add(Ui.Text(DisplayTitle, _context.IsHome ? 40 : 34, FontWeights.Black));
+        var title = Ui.Text(DisplayTitle, _context.IsHome ? 40 : 34, FontWeights.Black);
+        title.CharacterSpacing = -20;
+        header.Children.Add(title);
+        _chipHeader = null;
+        _chipButtons.Clear();
         if (_model.Chips.Count > 0)
         {
             var chips = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-            foreach (var chip in _model.Chips) chips.Children.Add(ChipButton(chip));
-            header.Children.Add(Ui.HorizontalScroller(chips));
-            var sticky = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Padding = new Thickness(10, 8, 10, 8) };
-            foreach (var chip in _model.Chips) sticky.Children.Add(ChipButton(chip));
-            _stickyChips.Child = Ui.HorizontalScroller(sticky);
+            foreach (var chip in _model.Chips)
+            {
+                var button = ChipButton(chip);
+                _chipButtons.Add((button, chip.Title));
+                chips.Children.Add(button);
+            }
+            var row = new Grid();
+            row.Children.Add(_chipHighlight);
+            row.Children.Add(chips);
+            header.Children.Add(Ui.HorizontalScroller(row));
+            _chipHeader = header;
+            _chipTitle = title;
+            _chipKey = chipKey;
+            PaintChips(animated: false);
+            BuildStickyChips();
         }
         return header;
+    }
+
+    /// 칩 상자 (칩 줄이 위로 지나가면 내려오는 것)
+    private void BuildStickyChips()
+    {
+        var sticky = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8, Padding = new Thickness(10, 8, 10, 8) };
+        foreach (var chip in _model.Chips)
+        {
+            var button = ChipButton(chip);
+            if (chip.IsSelected)
+            {
+                button.Background = Theme.TextPrimary;
+                ((TextBlock)button.Content).Foreground = Theme.Black(1);
+            }
+            sticky.Children.Add(button);
+        }
+        _stickyChips.Child = Ui.HorizontalScroller(sticky);
+    }
+
+    /// 고른 칩: 흰 바탕(칩 사이를 미끄러짐) + 검은 글자
+    private void PaintChips(bool animated)
+    {
+        var selected = _model.Chips.FirstOrDefault(c => c.IsSelected)?.Title;
+        Button? target = null;
+        foreach (var (button, title) in _chipButtons)
+        {
+            ((TextBlock)button.Content).Foreground = title == selected ? Theme.Black(1) : Theme.TextPrimary;
+            if (title == selected) target = button;
+        }
+        var curve = Curve.Spring(0.38, 0.78);
+        if (target == null)
+        {
+            Motion.Opacity(_chipHighlight, 0, animated ? curve : Curve.Linear(0));
+            return;
+        }
+        void Place()
+        {
+            var x = target.ActualOffset.X;
+            if (animated && _chipHighlight.Opacity > 0)
+            {
+                Motion.X(_chipHighlight, x, curve);
+                Motion.Animate(_chipHighlight, "width", _chipHighlight.Width, target.ActualWidth, curve, v => _chipHighlight.Width = Math.Max(0, v));
+            }
+            else
+            {
+                Motion.SetX(_chipHighlight, x);
+                _chipHighlight.Width = target.ActualWidth;
+                Motion.Opacity(_chipHighlight, 1, animated ? curve : Curve.Linear(0));
+            }
+        }
+        if (target.ActualWidth > 0) Place();
+        else Motion.AfterLayout(target, Place);
     }
 
     /// <summary>워시 기본 색: 페이지 배경 이미지, 없으면 재생목록·앨범 커버, 아티스트면 배너(없으면 얼굴). 아티스트 페이지는 배너가 워시를 대신한다.</summary>
@@ -274,11 +366,13 @@ public sealed class BrowseView : Grid
             Padding = new Thickness(14, 7, 14, 7),
             CornerRadius = new CornerRadius(8),
             Height = 34,
-            Background = chip.IsSelected ? Theme.TextPrimary : Theme.Fill,
+            // 고른 칩의 흰 바탕은 칩 뒤의 미끄러지는 판이 그린다 (옅은 칩 바탕이 그 위에 겹쳐도 흰색)
+            Background = Theme.Fill,
             BorderThickness = new Thickness(0),
         };
-        button.Resources["ButtonBackgroundPointerOver"] = chip.IsSelected ? Theme.TextPrimary : Theme.FillHover;
-        button.Resources["ButtonBackgroundPressed"] = chip.IsSelected ? Theme.TextPrimary : Theme.FillHover;
+        button.Resources["ButtonBackgroundPointerOver"] = Theme.FillHover;
+        button.Resources["ButtonBackgroundPressed"] = Theme.FillHover;
+        Ui.AddPress(button, 0.95);
         button.Click += (_, _) =>
         {
             _model.Select(chip);
@@ -870,7 +964,12 @@ public sealed class CollectionHeaderView : StackPanel
             ColumnSpacing = 28,
             ColumnDefinitions = { new ColumnDefinition { Width = GridLength.Auto }, new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) } },
         };
-        top.Children.Add(Ui.Art(header.ThumbnailUrl, 228, 228, 8));
+        var art = Ui.Art(header.ThumbnailUrl, 228, 228, 8);
+        art.BorderBrush = Theme.White(0.08);
+        art.BorderThickness = new Thickness(1);
+        // 돌아서는 3D는 바깥 칸에, 크기·투명도는 아트에 (한 요소에 둘을 함께 걸 수 없다)
+        var artTurn = new Border { Child = art, Width = 228, Height = 228, VerticalAlignment = VerticalAlignment.Top };
+        top.Children.Add(artTurn);
 
         var info = new StackPanel { Spacing = 10, VerticalAlignment = VerticalAlignment.Bottom };
         if (parts.Length > 0 && parts[0].Length > 0) info.Children.Add(Ui.Text(parts[0], 13, FontWeights.Bold, Theme.TextSecondary));
@@ -922,7 +1021,37 @@ public sealed class CollectionHeaderView : StackPanel
             row.Children.Add(controls);
         }
         Children.Add(row);
-        Transitions = [new EntranceThemeTransition { FromVerticalOffset = 24 }];
+        Appear(top, artTurn, art, info, buttons, trackControls as FrameworkElement);
+    }
+
+    /// <summary>
+    /// Mac CollectionHeaderView 등장: 커버는 0.86배에서 살짝 돌아선 채(14°) 커지며(스프링 0.7초),
+    /// 글자는 18 아래에서 0.08초 뒤, 재생 단추는 0.7배에서 0.18초 뒤, 곡 찾기는 0.25초 뒤 0.4초에 걸쳐 나타난다.
+    /// </summary>
+    private static void Appear(Grid top, FrameworkElement artTurn, FrameworkElement art, FrameworkElement info, FrameworkElement buttons, FrameworkElement? controls)
+    {
+        var artCurve = Curve.Spring(0.7, 0.8);
+        Motion.Scale(art, 1, artCurve, from: 0.86);
+        Motion.Opacity(art, 1, artCurve, from: 0);
+        if (Ui.AnimationsEnabled)
+        {
+            var turn = new Microsoft.UI.Xaml.Media.Media3D.CompositeTransform3D { CenterX = 114, CenterY = 114 };
+            artTurn.Transform3D = turn;
+            void Perspective() => top.Transform3D = new Microsoft.UI.Xaml.Media.Media3D.PerspectiveTransform3D { Depth = 228 / 0.6, OffsetX = 114 - top.ActualWidth / 2, OffsetY = 114 - top.ActualHeight / 2 };
+            top.SizeChanged += (_, _) => { if (top.Transform3D != null) Perspective(); };
+            Perspective();
+            // 축 (0.2, 1, 0): 거의 세로축으로 돌고 가로축으로 조금
+            Motion.Animate(art, "turn", 14, 0, artCurve, v => { turn.RotationY = v * 0.98; turn.RotationX = v * 0.196; }, done: () =>
+            {
+                artTurn.Transform3D = null;
+                top.Transform3D = null;
+            });
+        }
+        Motion.Y(info, 0, Curve.Spring(0.7, 0.82), 0.08, from: 18);
+        Motion.Opacity(info, 1, Curve.Spring(0.7, 0.82), 0.08, from: 0);
+        Motion.Scale(buttons, 1, Curve.Spring(0.55, 0.7), 0, 0.5, 0.18, from: 0.7);
+        Motion.Opacity(buttons, 1, Curve.Spring(0.55, 0.7), 0.18, from: 0);
+        if (controls != null) Motion.Opacity(controls, 1, Curve.EaseOut(0.4), 0.25, from: 0);
     }
 }
 
@@ -1190,27 +1319,28 @@ public sealed class ArtistHero : Grid
         if (header.Radio is PlayTarget radio)
             buttons.Children.Add(Ui.Pill("믹스", () => context.Play(new MediaItem { Title = $"{header.Name} 믹스", Kind = MediaKind.Playlist, Play = radio }), glyph: Glyph.Radio));
         info.Children.Add(buttons);
-        info.Transitions = [new EntranceThemeTransition { FromVerticalOffset = 36 }];
         Children.Add(info);
+        // 이름·버튼: 배너가 있으면 사진이 내려앉기 시작하고 0.25초 뒤(스프링 0.7초), 없으면 바로(스프링 0.6초) 36 아래에서 떠오른다
+        _info = info;
+        info.Opacity = 0;
+        if (header.BannerUrl == null) Loaded += (_, _) => NameIn(Curve.Spring(0.6, 0.85), 0);
     }
 
-    /// 사진이 1.14배에서 제자리로 내려앉으며 나타난다 (1초)
+    private FrameworkElement? _info;
+
+    private void NameIn(Curve curve, double delay)
+    {
+        if (_info is not { } info) return;
+        Motion.Y(info, 0, curve, delay, from: 36);
+        Motion.Opacity(info, 1, curve, delay, from: 0);
+    }
+
+    /// 사진이 1.14배에서 제자리로 내려앉으며 나타난다 (Mac: 1초 easeOut. 흐림 18은 WinUI에 없어 크기·투명도만)
     private void Settle()
     {
-        var storyboard = new Storyboard();
-        var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
-        foreach (var property in new[] { "ScaleX", "ScaleY" })
-        {
-            var animation = new DoubleAnimation { From = 1.14, To = 1, Duration = TimeSpan.FromSeconds(1), EasingFunction = ease };
-            Storyboard.SetTarget(animation, _bannerTransform);
-            Storyboard.SetTargetProperty(animation, property);
-            storyboard.Children.Add(animation);
-        }
-        var fade = new DoubleAnimation { From = 0, To = 1, Duration = TimeSpan.FromSeconds(0.6), EasingFunction = ease };
-        Storyboard.SetTarget(fade, _banner);
-        Storyboard.SetTargetProperty(fade, "Opacity");
-        storyboard.Children.Add(fade);
-        storyboard.Begin();
+        Motion.Animate(_bannerTransform, "settle", 1.14, 1, Curve.EaseOut(1.0), v => _bannerTransform.ScaleX = _bannerTransform.ScaleY = v);
+        Motion.Opacity(_banner, 1, Curve.EaseOut(1.0), from: 0);
+        NameIn(Curve.Spring(0.7, 0.82), 0.25);
     }
 
     /// 스크롤 시차: 사진은 본문의 절반 속도로 올라가고, 내려갈수록 어두워진다.

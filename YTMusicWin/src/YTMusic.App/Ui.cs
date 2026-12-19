@@ -106,8 +106,18 @@ public static class Ui
 {
     private static readonly Windows.UI.ViewManagement.UISettings SystemSettings = new();
 
-    /// <summary>Windows "애니메이션 효과" 설정. 끄면 움직임 없이 바로 바뀐다 (Mac의 Reduce Motion에 해당)</summary>
-    public static bool AnimationsEnabled => SystemSettings.AnimationsEnabled;
+    /// <summary>
+    /// Windows "애니메이션 효과" 설정. 끄면 움직임 없이 바로 바뀐다 (Mac의 Reduce Motion에 해당).
+    /// 시험용: MUSICPROTO_TEST_ANIMATIONS=1이면 켜진 것으로, 0이면 꺼진 것으로 본다 (GitHub의 Windows Server는 기본이 꺼짐일 수 있다).
+    /// </summary>
+    public static bool AnimationsEnabled => TestAnimations ?? SystemSettings.AnimationsEnabled;
+
+    private static readonly bool? TestAnimations = Environment.GetEnvironmentVariable("MUSICPROTO_TEST_ANIMATIONS") switch
+    {
+        "1" => true,
+        "0" => false,
+        _ => null,
+    };
 
     /// <summary>투명도를 부드럽게 바꾼다 (애니메이션을 끈 PC면 바로)</summary>
     public static void Fade(UIElement element, double to, int milliseconds)
@@ -221,25 +231,26 @@ public static class Ui
             Child = content,
             CornerRadius = new CornerRadius(radius),
             Background = Theme.Transparent,
-            RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5),
-            RenderTransform = new ScaleTransform(),
         };
         var hoverBrush = hover ?? Theme.Hover;
         border.PointerEntered += (_, _) => border.Background = hoverBrush;
-        border.PointerExited += (_, _) => { border.Background = Theme.Transparent; SetScale(border, 1); };
-        border.PointerPressed += (_, _) => SetScale(border, 0.98);
-        border.PointerReleased += (_, _) => SetScale(border, 1);
+        border.PointerExited += (_, _) => border.Background = Theme.Transparent;
+        AddPress(border, 0.98);
         border.Tapped += (_, e) => { e.Handled = true; onTap(); };
         return border;
     }
 
-    private static void SetScale(UIElement element, double scale)
+    /// <summary>누르는 동안 살짝 줄어든다 (Mac PressableStyle: 스프링 0.25초, 감쇠 0.7)</summary>
+    public static void AddPress(FrameworkElement element, double scale)
     {
-        if (element.RenderTransform is ScaleTransform transform)
-        {
-            transform.ScaleX = scale;
-            transform.ScaleY = scale;
-        }
+        var press = Curve.Spring(0.25, 0.7);
+        void To(double value) => Motion.Scale(element, value, press);
+        // 버튼은 누름을 스스로 처리해서(Handled) 이미 처리된 것까지 받는다
+        element.AddHandler(UIElement.PointerPressedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => To(scale)), true);
+        element.AddHandler(UIElement.PointerReleasedEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => To(1)), true);
+        element.AddHandler(UIElement.PointerCanceledEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => To(1)), true);
+        element.AddHandler(UIElement.PointerCaptureLostEvent, new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => To(1)), true);
+        element.PointerExited += (_, _) => { if (element.Scale.X < 1) To(1); };
     }
 
     /// 동그란 아이콘 버튼 (뒤로, 새로고침, 재생 막대 버튼)
@@ -257,6 +268,7 @@ public static class Ui
         };
         ToolTipService.SetToolTip(button, label);
         Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(button, label);
+        AddPress(button, 0.92);
         button.Click += (_, _) => onClick();
         // 카드 위 버튼을 눌러도 카드 자체(열기)가 눌리지 않게
         button.Tapped += (_, e) => e.Handled = true;
@@ -277,6 +289,7 @@ public static class Ui
             BorderThickness = new Thickness(0),
         };
         ToolTipService.SetToolTip(button, "재생");
+        AddPress(button, 0.9);
         button.Click += (_, _) => onClick();
         // 카드 위 버튼을 눌러도 카드 자체(열기)가 눌리지 않게
         button.Tapped += (_, e) => e.Handled = true;
@@ -298,6 +311,7 @@ public static class Ui
             BorderBrush = prominent ? Theme.Transparent : Theme.Hairline,
             BorderThickness = new Thickness(1),
         };
+        AddPress(button, 0.95);
         button.Click += (_, _) => onClick();
         return button;
     }

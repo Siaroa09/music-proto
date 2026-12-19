@@ -3,19 +3,32 @@ using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Controls.Primitives;
 using Microsoft.UI.Xaml.Input;
+using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Animation;
 using YTMusic.Core;
 
 namespace YTMusic.App;
 
 /// 아래 재생 막대: 아트 · 곡 정보 | 이전 · 재생 · 다음 · 반복 + 진행 막대 | 볼륨. (Mac 버전 PlayerBar.swift)
-/// 곡이 없으면 접혀 있다가, 처음 재생하면 아래에서 올라온다.
+/// 곡이 없으면 접혀 있다가, 처음 재생하면 아래에서 올라온다 (스프링 0.5초: 본문이 그만큼 줄어든다).
+/// 곡이 바뀌면 제목은 아래에서 밀려 올라오고 아트는 겹쳐 바뀐다 (스프링 0.42초). 영상(16:9)이면 아트 틀이 옆으로 늘어난다.
+/// 오른쪽 패널이 열려 있으면 아트는 패널로 날아가 있고(<see cref="MainWindow"/>), 그 자리엔 살아 있는 막대만 남는다.
 public sealed class PlayerBar : Grid
 {
+    private static readonly Curve TrackCurve = Curve.Spring(0.42, 0.86);
+    private static readonly Curve AspectCurve = Curve.Spring(0.55, 0.8);
+    private static readonly Curve AppearCurve = Curve.Spring(0.5, 0.86);
+    private static readonly Curve SymbolCurve = Curve.Spring(0.35, 0.7);
+
     private readonly PlayerController _player;
-    private readonly Border _art = Ui.Art(null, 56, 56, 6);
-    private readonly TextBlock _title = Ui.Text("", 14, FontWeights.SemiBold);
-    private readonly TextBlock _artist = Ui.Text("", 13, FontWeights.Normal, Theme.TextSecondary);
+    /// 아트 자리: 아트(겹쳐 바뀜) + 패널이 열렸을 때의 막대 칸
+    private readonly Grid _artSlot = new() { Width = 56, Height = 56 };
+    private readonly Grid _art = new();
+    private readonly Border _tile = new() { Background = Theme.Raised, CornerRadius = new CornerRadius(6), Opacity = 0, IsHitTestVisible = false };
+    private readonly EqualizerBars _tileBars = new(Theme.Accent, 3, 18) { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Grid _texts = new() { MaxWidth = 260 };
+    private bool _tileShown;
+    private bool _appeared;
     private readonly Button _playPause;
     private readonly Button _repeat;
     /// 진행 막대: 포인터를 올리면 빨갛게 (Mac ScrubBar)
@@ -50,10 +63,13 @@ public sealed class PlayerBar : Grid
 
         // 왼쪽: 아트 + 제목/아티스트
         var now = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 14, VerticalAlignment = VerticalAlignment.Center };
-        now.Children.Add(_art);
-        var texts = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center, MaxWidth = 260 };
-        texts.Children.Add(_title);
-        texts.Children.Add(_artist);
+        _artSlot.Children.Add(_art);
+        _tile.Child = _tileBars;
+        _artSlot.Children.Add(_tile);
+        RoundedClip.Apply(_art, 6);
+        now.Children.Add(_artSlot);
+        var texts = new StackPanel { Spacing = 3, VerticalAlignment = VerticalAlignment.Center };
+        texts.Children.Add(_texts);
         texts.Children.Add(_error);
         now.Children.Add(texts);
         Children.Add(now);
@@ -127,15 +143,72 @@ public sealed class PlayerBar : Grid
         AddAccelerator(Windows.System.VirtualKey.Left, Windows.System.VirtualKeyModifiers.Control, player.Previous);
         AddAccelerator(Windows.System.VirtualKey.Right, Windows.System.VirtualKeyModifiers.Control, player.Next);
 
+        // 켜고 끌 때 흰 동그라미가 0.18초에 걸쳐 (Mac: .animation(.easeOut(duration: 0.18), value: isActive))
+        foreach (var button in new[] { _videoButton, _lyricsButton, _queueButton })
+        {
+            button.Background = new SolidColorBrush(Microsoft.UI.Colors.White) { Opacity = 0 };
+            _toggled[button] = false;
+        }
+        _playPause.AddHandler(PointerPressedEvent, new PointerEventHandler((_, _) => Motion.Scale(_playPause, 0.9, Curve.Spring(0.25, 0.7))), true);
+
         UpdateVolumeIcon();
         player.Changed += Update;
-        Transitions = [new EntranceThemeTransition { FromVerticalOffset = 60 }];
     }
 
-    private static void SetToggled(Button button, bool on)
+    /// <summary>지금 아트 자리 (오른쪽 패널로 날아갈 출발점)</summary>
+    public FrameworkElement ArtElement => _artSlot;
+
+    /// <summary>지금 아트 그림</summary>
+    public Brush? ArtBrush => _art.Children.OfType<Border>().LastOrDefault()?.Background;
+
+    /// <summary>날아가는 동안·패널이 열려 있는 동안 아트를 숨긴다</summary>
+    public void SetArtHidden(bool hidden) => _art.Opacity = hidden ? 0 : 1;
+
+    /// <summary>패널이 열리면 아트 자리에 막대 칸이 나타나고, 닫히면 사라진다 (겹쳐 바뀜)</summary>
+    public void SetPanelOpen(bool open, Curve curve)
     {
-        button.Background = on ? Theme.TextPrimary : Theme.Transparent;
+        if (open == _tileShown) return;
+        _tileShown = open;
+        _tileBars.SetAnimating(open && _player.IsPlaying);
+        Motion.Opacity(_tile, open ? 1 : 0, curve);
+    }
+
+    private readonly Dictionary<Button, bool> _toggled = [];
+
+    private void SetToggled(Button button, bool on)
+    {
+        if (_toggled.TryGetValue(button, out var was) && was == on) return;
+        _toggled[button] = on;
+        if (button.Background is SolidColorBrush brush)
+            Motion.Animate(brush, "opacity", brush.Opacity, on ? 1 : 0, Curve.EaseOut(0.18), v => brush.Opacity = Math.Clamp(v, 0, 1));
         Ui.SetIconBrush((FrameworkElement)button.Content, on ? Theme.Black(1) : Theme.TextPrimary);
+    }
+
+    /// <summary>아이콘이 바뀔 때 새 아이콘이 작게 시작해 튀어 오른다 (Mac symbolEffect .replace 비슷하게)</summary>
+    private static void SwapIcon(FrameworkElement icon, string glyph, ref string? shown)
+    {
+        if (glyph == shown) return;
+        var first = shown == null;
+        shown = glyph;
+        Ui.SetIcon(icon, glyph);
+        if (first) return;
+        Motion.Scale(icon, 1, SymbolCurve, from: 0.4);
+        Motion.Opacity(icon, 1, SymbolCurve, from: 0);
+    }
+
+    private string? _playGlyph;
+    private string? _repeatGlyph;
+
+    /// <summary>
+    /// 처음 곡이 생기면 아래에서 올라온다 (Mac: .move(edge: .bottom) + 투명도, 스프링 0.5초).
+    /// 막대 높이만큼 아래 여백을 음수로 시작해 줄을 0에서 키운다: 본문이 함께 줄어들고 막대는 그 밑에서 따라 올라온다.
+    /// </summary>
+    private void Appear()
+    {
+        var full = Height + Theme.Gutter * 2;
+        var margin = Margin;
+        Motion.Animate(this, "rise", 0, 1, AppearCurve, p => Margin = new Thickness(margin.Left, margin.Top, margin.Right, margin.Bottom - full * (1 - p)));
+        Motion.Opacity(this, 1, AppearCurve, from: 0);
     }
 
     private void UpdateVolumeIcon()
@@ -162,20 +235,37 @@ public sealed class PlayerBar : Grid
     private void Update()
     {
         var current = _player.Current;
-        Visibility = current != null || _player.IsBuffering ? Visibility.Visible : Visibility.Collapsed;
+        var shown = current != null || _player.IsBuffering;
+        Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+        if (shown && !_appeared)
+        {
+            _appeared = true;
+            Appear();
+        }
+        _tileBars.SetAnimating(_tileShown && _player.IsPlaying);
         _error.Text = _player.ErrorText ?? "";
         _error.Visibility = _player.ErrorText == null ? Visibility.Collapsed : Visibility.Visible;
         if (current == null) return;
 
         if (current.VideoId != _shownVideoId)
         {
+            var animated = _shownVideoId != null;
             _shownVideoId = current.VideoId;
-            _title.Text = current.Title;
-            _artist.Text = current.Artist;
-            // 노래는 1:1, 뮤직비디오는 16:9 아트
-            _art.Width = 56 * Math.Clamp(current.ThumbnailAspect, 1, 16.0 / 9);
-            var fresh = Ui.Art(current.ThumbnailUrl, _art.Width, 56, 6);
-            _art.Background = fresh.Background;
+            var texts = new StackPanel { Spacing = 3 };
+            texts.Children.Add(Ui.Text(current.Title, 14, FontWeights.SemiBold));
+            texts.Children.Add(Ui.Text(current.Artist, 12, FontWeights.Normal, Theme.TextSecondary));
+            Swap.Push(_texts, texts, TrackCurve, animated);
+            ToolTipService.SetToolTip(_texts, $"{current.Title}\n{current.Artist}");
+            // 노래는 1:1, 뮤직비디오는 16:9 아트 (틀이 스프링으로 늘었다 줄어든다)
+            var width = 56 * Math.Clamp(current.ThumbnailAspect > 1.2 ? 16.0 / 9 : 1, 1, 16.0 / 9);
+            if (animated && Math.Abs(width - _artSlot.Width) > 0.5)
+                Motion.Animate(_artSlot, "width", _artSlot.Width, width, AspectCurve, v => _artSlot.Width = Math.Max(1, v));
+            else
+                _artSlot.Width = width;
+            var fresh = Ui.Art(current.ThumbnailUrl, 112, 112, 0);
+            fresh.Width = double.NaN;
+            fresh.Height = double.NaN;
+            Swap.CrossFade(_art, fresh, TrackCurve, animated);
         }
 
         // 켜진 패널·영상 버튼은 흰 동그라미로 (Mac 재생 막대와 같은 표시)
@@ -185,10 +275,10 @@ public sealed class PlayerBar : Grid
         UpdateVolumeIcon();
         if (!_volume.IsDragging && Math.Abs(_volume.Value - _player.Volume) > 0.005) _volume.Value = _player.Volume;
 
-        Ui.SetIcon((FrameworkElement)_playPause.Content, _player.IsPlaying ? Glyph.Pause : Glyph.Play);
+        SwapIcon((FrameworkElement)_playPause.Content, _player.IsPlaying ? Glyph.Pause : Glyph.Play, ref _playGlyph);
         ToolTipService.SetToolTip(_playPause, _player.IsPlaying ? "일시정지 (Space)" : "재생 (Space)");
         var repeatIcon = (FrameworkElement)_repeat.Content;
-        Ui.SetIcon(repeatIcon, _player.Repeat == RepeatMode.One ? Glyph.RepeatOne : Glyph.RepeatAll);
+        SwapIcon(repeatIcon, _player.Repeat == RepeatMode.One ? Glyph.RepeatOne : Glyph.RepeatAll, ref _repeatGlyph);
         Ui.SetIconBrush(repeatIcon, _player.Repeat == RepeatMode.Off ? Theme.TextSecondary : Theme.Accent);
         ToolTipService.SetToolTip(_repeat, _player.Repeat switch
         {

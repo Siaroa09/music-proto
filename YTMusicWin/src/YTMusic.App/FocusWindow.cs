@@ -165,6 +165,10 @@ public sealed class FocusWindow : Window
         HorizontalAlignment = HorizontalAlignment.Center,
     };
     private readonly StackPanel _titleBlock = new() { Spacing = 6, Height = TitleBlockHeight, Margin = new Thickness(0, ArtGap, 0, 0) };
+    private readonly Grid _titleHost = new();
+    /// 아트 배율 = 처음 열 때 커지는 배율 × 일시정지면 0.94 (Mac은 두 scaleEffect를 곱한다)
+    private double _appearScale = 1;
+    private double _playScale = 1;
     private readonly TextBlock _title = Ui.Text("", 28, FontWeights.Bold);
     private readonly TextBlock _artist = Ui.Text("", 16, FontWeights.Medium, Theme.TextSecondary);
     private readonly Grid _progress = new()
@@ -451,7 +455,6 @@ public sealed class FocusWindow : Window
             e.Handled = true;
             _player.TogglePlayPause();
         };
-        if (_animates) _art.ScaleTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(450) };
         _center.Children.Add(_art);
 
         _title.TextAlignment = TextAlignment.Center;
@@ -459,16 +462,24 @@ public sealed class FocusWindow : Window
         _artist.TextAlignment = TextAlignment.Center;
         _titleBlock.Children.Add(_title);
         _titleBlock.Children.Add(_artist);
-        if (_animates) _titleBlock.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(140) };
-        _center.Children.Add(_titleBlock);
+        // 곡이 바뀌면 옛 제목은 위로 밀려 올라가고 새 제목이 아래에서 올라온다 (둘이 겹쳐 지나가게 한 칸에 둔다)
+        _titleHost.Children.Add(_titleBlock);
+        _center.Children.Add(_titleHost);
 
         _center.Children.Add(BuildControls());
 
         _lyricsHost.Visibility = _showsLyrics ? Visibility.Visible : Visibility.Collapsed;
         _center.Children.Add(_lyricsHost);
 
-        // 처음 열 때 아래에서 떠오르며 (애니메이션을 끄면 Windows가 알아서 건너뛴다)
-        _center.Transitions = [new EntranceThemeTransition { FromVerticalOffset = 28 }];
+        // 처음 열 때 (Mac: 스프링 0.7초, 감쇠 0.86): 아트는 0.9배에서 커지며, 제목은 14 아래에서 나타난다
+        _center.Loaded += (_, _) =>
+        {
+            var appear = Curve.Spring(0.7, 0.86);
+            Motion.Animate(_art, "appear", 0.9, 1, appear, v => { _appearScale = v; ApplyArtScale(); });
+            Motion.Opacity(_art, 1, appear, from: 0);
+            Motion.Y(_titleHost, 0, appear, from: 14);
+            Motion.Opacity(_titleHost, 1, appear, from: 0);
+        };
         _stage.Children.Add(_center);
         _stage.SizeChanged += (_, _) => LayoutStage();
         _body.Children.Add(_stage);
@@ -661,7 +672,8 @@ public sealed class FocusWindow : Window
         if (scale != _artScale)
         {
             _artScale = scale;
-            _art.Scale = new Vector3(scale, scale, 1);
+            // 일시정지하면 살짝 물러난다 (Mac: 스프링 0.5초, 감쇠 0.72)
+            Motion.Animate(_art, "play", _playScale, scale, Curve.Spring(0.5, 0.72), v => { _playScale = v; ApplyArtScale(); });
         }
 
         var repeat = _player.Repeat;
@@ -721,23 +733,45 @@ public sealed class FocusWindow : Window
         if (generation == _tintGeneration && color is { } c) _aurora.SetColor(c);
     }
 
-    /// 곡이 바뀌면 제목이 잠깐 사라졌다가 새 제목으로 나타난다
-    private async Task ShowTitleAsync(QueueTrack? track)
+    private void ApplyArtScale() => Motion.SetScale(_art, _appearScale * _playScale);
+
+    /// 곡이 바뀌면 옛 제목은 위로 밀려 올라가며 사라지고 새 제목은 아래에서 올라온다 (Mac .push(from: .bottom), 스프링 0.5초)
+    private Task ShowTitleAsync(QueueTrack? track)
     {
-        var generation = ++_titleGeneration;
-        if (_animates && _title.Text.Length > 0)
+        ++_titleGeneration;
+        if (Ui.AnimationsEnabled && _title.Text.Length > 0 && _titleBlock.ActualHeight > 0)
         {
-            _titleBlock.Opacity = 0;
-            await Task.Delay(140);
-            if (generation != _titleGeneration || _closed) return;
+            var push = Curve.Spring(0.5, 0.86);
+            var ghost = new StackPanel { Spacing = _titleBlock.Spacing, Height = _titleBlock.Height, Margin = _titleBlock.Margin, IsHitTestVisible = false };
+            ghost.Children.Add(Copy(_title));
+            ghost.Children.Add(Copy(_artist));
+            _titleHost.Children.Add(ghost);
+            var rise = _titleBlock.ActualHeight;
+            Motion.Y(ghost, -rise, push, from: _titleBlock.Translation.Y);
+            Motion.Opacity(ghost, 0, push, from: _titleBlock.Opacity, done: () => _titleHost.Children.Remove(ghost));
+            Motion.Y(_titleBlock, 0, push, from: rise);
+            Motion.Opacity(_titleBlock, 1, push, from: 0);
         }
         _title.Text = track?.Title ?? "재생 중인 곡이 없어요";
         _artist.Text = track == null
             ? ""
             : string.Join(" • ", new[] { track.Artist, track.Album }.Where(part => !string.IsNullOrEmpty(part)));
         ToolTipService.SetToolTip(_titleBlock, track == null ? null : $"{track.Title}\n{track.Artist}");
-        _titleBlock.Opacity = 1;
+        return Task.CompletedTask;
     }
+
+    private static TextBlock Copy(TextBlock text) => new()
+    {
+        Text = text.Text,
+        FontSize = text.FontSize,
+        FontWeight = text.FontWeight,
+        Foreground = text.Foreground,
+        CharacterSpacing = text.CharacterSpacing,
+        TextAlignment = text.TextAlignment,
+        TextTrimming = text.TextTrimming,
+        TextWrapping = text.TextWrapping,
+        MaxLines = text.MaxLines,
+    };
 
     /// 볼륨 막대를 지금 볼륨에 맞춘다. 0–100 막대가 정수로 맞춰지며 다시 볼륨을 쓰지 않게 막는다.
     private void SyncVolume()
@@ -1089,16 +1123,13 @@ public sealed class FocusWindow : Window
         _lyricsHost.Children.Add(canvas);
 
         _activeRow = timeline.ActiveRow(_player.LyricsTime() + LyricsLead);
-        ApplyActiveRow();
         // 처음 자리는 움직임 없이 잡고, 그다음 바뀜부터 미끄러지게
-        if (!_animates) return;
-        panel.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(450) };
-        foreach (var row in _lyricRows)
-        {
-            row.Root.ScaleTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(450) };
-            row.Root.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(450) };
-        }
+        _lyricsSettled = false;
+        ApplyActiveRow();
+        _lyricsSettled = true;
     }
+
+    private bool _lyricsSettled;
 
     private LyricRow LineRow(string raw, double start, int index)
     {
@@ -1216,7 +1247,10 @@ public sealed class FocusWindow : Window
     {
         if (_lyricRowsPanel == null) return;
         var active = _activeRow ?? -1;
-        _lyricRowsPanel.Translation = new Vector3(0, (float)((1 - active) * LyricRowHeight), 0);
+        // 목록은 스프링(0.55초, 감쇠 0.86)으로 미끄러지고, 줄 상태는 0.45초 easeInOut으로 바뀐다 (Mac FocusLyrics)
+        var slide = _lyricsSettled ? Curve.Spring(0.55, 0.86) : Curve.Linear(0);
+        var fade = _lyricsSettled ? Curve.EaseInOut(0.45) : Curve.Linear(0);
+        Motion.Y(_lyricRowsPanel, (1 - active) * LyricRowHeight, slide);
         for (var index = 0; index < _lyricRows.Count; index++)
         {
             var row = _lyricRows[index];
@@ -1235,16 +1269,17 @@ public sealed class FocusWindow : Window
             float scale;
             if (row.Dots != null)
             {
-                row.Root.Opacity = state switch { LineState.Current => 1, LineState.Past => 0.25, _ => 0.45 };
+                Motion.Opacity(row.Root, state switch { LineState.Current => 1, LineState.Past => 0.25, _ => 0.45 }, fade);
                 scale = state == LineState.Current ? 1.3f : 0.9f;
                 if (state != LineState.Current) FillDots(row, state == LineState.Past ? 3 : 0);
             }
             else
             {
-                row.Root.Opacity = state switch { LineState.Current => 1, LineState.Past => 0.32, _ => 0.45 };
+                Motion.Opacity(row.Root, state switch { LineState.Current => 1, LineState.Past => 0.32, _ => 0.45 }, fade);
                 scale = state == LineState.Current ? 1f : 0.8f;
             }
-            row.Root.Scale = new Vector3(scale, scale, 1);
+            var root = row.Root;
+            Motion.Animate(root, "scale", root.Scale.X, scale, fade, v => root.Scale = new Vector3((float)v, (float)v, 1));
         }
     }
 
@@ -1295,43 +1330,27 @@ public sealed class FocusWindow : Window
         if (_showsQueue)
         {
             RenderQueue();
+            var wasHidden = _queuePanel.Visibility == Visibility.Collapsed;
             _queuePanel.Visibility = Visibility.Visible;
             ScrollQueueToCurrent(animated: false);
-            if (!_animates) return;
-            // 오른쪽 밖에서 시작해 밀려 들어온다
-            _queuePanel.TranslationTransition = null;
-            _queuePanel.OpacityTransition = null;
-            _queuePanel.Translation = hidden;
-            _queuePanel.Opacity = 0;
-            DispatcherQueue.TryEnqueue(DispatcherQueuePriority.Low, () =>
-            {
-                if (_closed || generation != _queueGeneration) return;
-                _queuePanel.TranslationTransition = new Vector3Transition { Duration = TimeSpan.FromMilliseconds(320) };
-                _queuePanel.OpacityTransition = new ScalarTransition { Duration = TimeSpan.FromMilliseconds(220) };
-                _queuePanel.Translation = Vector3.Zero;
-                _queuePanel.Opacity = 1;
-            });
-        }
-        else if (!_animates)
-        {
-            _queuePanel.Visibility = Visibility.Collapsed;
+            // 오른쪽 밖에서 밀려 들어오며 나타난다 (Mac: .move(edge: .trailing) + 투명도, 스프링 0.55초)
+            Motion.X(_queuePanel, 0, QueueToggle, from: wasHidden ? hidden.X : null);
+            Motion.Opacity(_queuePanel, 1, QueueToggle, from: wasHidden ? 0 : null);
         }
         else
         {
-            _queuePanel.Translation = hidden;
-            _queuePanel.Opacity = 0;
-            _ = CollapseQueueAsync(generation);
+            Motion.X(_queuePanel, hidden.X, QueueToggle);
+            Motion.Opacity(_queuePanel, 0, QueueToggle, done: () =>
+            {
+                if (_closed || generation != _queueGeneration || _showsQueue) return;
+                _queuePanel.Visibility = Visibility.Collapsed;
+            });
         }
     }
 
-    /// 밀려 나가는 움직임이 끝난 뒤 자리를 비운다 (무대가 다시 넓어진다)
-    private async Task CollapseQueueAsync(int generation)
-    {
-        await Task.Delay(320);
-        if (_closed || generation != _queueGeneration || _showsQueue) return;
-        _queuePanel.Visibility = Visibility.Collapsed;
-    }
+    private static readonly Curve QueueToggle = Curve.Spring(0.55, 0.86);
 
+    /// 밀려 나가는 움직임이 끝난 뒤 자리를 비운다 (무대가 다시 넓어진다)
     /// 창이 넓으면 재생목록이 무대를 옆으로 밀고(두 번째 열), 좁으면 무대 위 오른쪽에 떠서 덮는다(첫 번째 열).
     private void PlaceQueuePanel()
     {

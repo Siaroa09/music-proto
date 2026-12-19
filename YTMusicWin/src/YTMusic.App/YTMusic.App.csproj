@@ -6,7 +6,7 @@
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <RootNamespace>YTMusic.App</RootNamespace>
     <!-- 앱 버전 (GitHub Actions가 릴리스 태그 vX.Y.Z로 덮어쓴다) -->
-    <Version>0.2.3</Version>
+    <Version>0.2.4</Version>
     <AssemblyName>MusicProto</AssemblyName>
     <UseWinUI>true</UseWinUI>
     <Nullable>enable</Nullable>

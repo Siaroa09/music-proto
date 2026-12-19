@@ -104,27 +104,24 @@ public sealed class ScrubBar : Grid
         Animate(_knob, "Opacity", active ? 1 : 0);
     }
 
+    /// <summary>Mac: .animation(.easeOut(duration: 0.15), value: active)</summary>
     private static void Animate(DependencyObject target, string property, double to)
     {
-        if (!Ui.AnimationsEnabled)
+        Action<double> apply = target switch
         {
-            switch (target)
-            {
-                case ScaleTransform scale when property == "ScaleX": scale.ScaleX = to; break;
-                case ScaleTransform scale: scale.ScaleY = to; break;
-                case UIElement element: element.Opacity = to; break;
-            }
-            return;
-        }
-        var animation = new DoubleAnimation
-        {
-            To = to,
-            Duration = TimeSpan.FromMilliseconds(150),
-            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+            ScaleTransform scale when property == "ScaleX" => v => scale.ScaleX = v,
+            ScaleTransform scale => v => scale.ScaleY = v,
+            UIElement element => v => element.Opacity = Math.Clamp(v, 0, 1),
+            _ => _ => { },
         };
-        Storyboard.SetTarget(animation, target);
-        Storyboard.SetTargetProperty(animation, property);
-        new Storyboard { Children = { animation } }.Begin();
+        var current = target switch
+        {
+            ScaleTransform scale when property == "ScaleX" => scale.ScaleX,
+            ScaleTransform scale => scale.ScaleY,
+            UIElement element => element.Opacity,
+            _ => to,
+        };
+        Motion.Animate(target, property, current, to, Curve.EaseOut(0.15), apply);
     }
 
     private double FractionAt(PointerRoutedEventArgs e) =>

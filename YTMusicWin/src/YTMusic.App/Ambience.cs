@@ -474,70 +474,37 @@ public static class RoundedClip
 }
 
 /// <summary>
-/// 위 막대 아래로 내려오는 상자(칩 상자·재생목록 작은 막대)의 등장·퇴장 (Mac: 위에서 내려오며 커지고 나타남, 스프링 0.42초).
+/// 위 막대 아래로 내려오는 상자(칩 상자·재생목록 작은 막대)의 등장·퇴장 (Mac: 스프링 0.42초, 감쇠 0.78).
+/// 나타날 때는 위에서 제 높이만큼 내려오며 0.94배에서 커지고 나타나고, 사라질 때는 위로 올라가며 사라진다.
 /// 같은 상태로 여러 번 불러도 한 번만 움직인다.
 /// </summary>
 public static class StickyMotion
 {
-    private sealed class State
-    {
-        public bool Shown;
-        public Storyboard? Running;
-    }
-
-    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FrameworkElement, State> States = new();
+    private static readonly Curve Spring = Curve.Spring(0.42, 0.78);
+    private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<FrameworkElement, object> Shown = new();
 
     public static void Set(FrameworkElement element, bool show)
     {
-        var state = States.GetOrCreateValue(element);
-        if (state.Shown == show && (show ? element.Visibility == Visibility.Visible : element.Visibility == Visibility.Collapsed || state.Running != null)) return;
-        state.Shown = show;
-        state.Running?.Stop();
-        state.Running = null;
-        if (element.RenderTransform is not CompositeTransform transform)
-        {
-            transform = new CompositeTransform();
-            element.RenderTransform = transform;
-            element.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0);
-        }
-        if (!Ui.AnimationsEnabled)
-        {
-            element.Opacity = show ? 1 : 0;
-            transform.TranslateY = 0;
-            transform.ScaleX = transform.ScaleY = 1;
-            element.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-            return;
-        }
-        var story = new Storyboard();
+        // 다시 그리며 바깥에서 접어 둔 상자는 숨은 것으로 본다
+        var current = Shown.TryGetValue(element, out var value) && (bool)value! && element.Visibility == Visibility.Visible;
+        if (current == show) return;
+        Shown.AddOrUpdate(element, show);
+        if (!show && element.Visibility == Visibility.Collapsed) return;
+        var height = Math.Max(element.ActualHeight, 44);
         if (show)
         {
             element.Visibility = Visibility.Visible;
-            var spring = new BackEase { Amplitude = 0.25, EasingMode = EasingMode.EaseOut };
-            Add(story, element, "Opacity", 0, 1, 220, new CubicEase { EasingMode = EasingMode.EaseOut });
-            Add(story, transform, "TranslateY", -14, 0, 420, spring);
-            Add(story, transform, "ScaleX", 0.94, 1, 420, spring);
-            Add(story, transform, "ScaleY", 0.94, 1, 420, spring);
+            Motion.Y(element, 0, Spring, from: element.Opacity > 0.01 ? null : -height);
+            Motion.Opacity(element, 1, Spring, from: element.Opacity > 0.01 ? null : 0);
+            Motion.Scale(element, 1, Spring, 0.5, 0, from: element.Opacity > 0.01 ? null : 0.94);
         }
         else
         {
-            Add(story, element, "Opacity", null, 0, 180, new CubicEase { EasingMode = EasingMode.EaseIn });
-            Add(story, transform, "TranslateY", null, -14, 180, new CubicEase { EasingMode = EasingMode.EaseIn });
-            story.Completed += (_, _) =>
+            Motion.Y(element, -height, Spring);
+            Motion.Opacity(element, 0, Spring, done: () =>
             {
-                if (state.Running != story) return;
-                state.Running = null;
-                if (!state.Shown) element.Visibility = Visibility.Collapsed;
-            };
+                if (Shown.TryGetValue(element, out var now) && !(bool)now!) element.Visibility = Visibility.Collapsed;
+            });
         }
-        state.Running = show ? null : story;
-        story.Begin();
-    }
-
-    private static void Add(Storyboard story, DependencyObject target, string property, double? from, double to, int milliseconds, EasingFunctionBase easing)
-    {
-        var animation = new DoubleAnimation { From = from, To = to, Duration = TimeSpan.FromMilliseconds(milliseconds), EasingFunction = easing };
-        Storyboard.SetTarget(animation, target);
-        Storyboard.SetTargetProperty(animation, property);
-        story.Children.Add(animation);
     }
 }

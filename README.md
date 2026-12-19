@@ -18,7 +18,7 @@ YouTube Music의 개인 추천을 웹뷰가 아닌 네이티브 화면으로 보
 
 | | 받을 파일 (2026-12-19 기준) | 업데이트 |
 |---|---|---|
-| Windows (x64) | [v0.2.3](https://github.com/Siaroa09/music-proto/releases/tag/v0.2.3)의 `MusicProto-win-Setup.exe`: 켜면 설치되고 바탕화면·시작 메뉴 아이콘이 생긴 뒤 앱이 바로 켜져요 | Velopack: 켤 때 새 버전을 확인해 뒤에서 받아 두고, 다음에 켤 때 바뀌어요 |
+| Windows (x64) | [v0.2.4](https://github.com/Siaroa09/music-proto/releases/tag/v0.2.4)의 `MusicProto-win-Setup.exe`: 켜면 설치되고 바탕화면·시작 메뉴 아이콘이 생긴 뒤 앱이 바로 켜져요 | Velopack: 켤 때 새 버전을 확인해 뒤에서 받아 두고, 다음에 켤 때 바뀌어요 |
 | Mac (Apple Silicon) | [v0.2.0](https://github.com/Siaroa09/music-proto/releases/tag/v0.2.0)의 `MusicProto-mac-0.2.0.zip` | Sparkle: 하루에 한 번 확인해서 알려 줘요 (앱 메뉴 › 업데이트 확인…) |
 
 - Windows v0.2.0은 켜자마자 꺼지는 판이에요. 최신 설치 파일로 덮어 주세요(자세한 건 [YTMusicWin/README.md](YTMusicWin/README.md)).

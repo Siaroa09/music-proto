@@ -30,9 +30,19 @@ public sealed class MainWindow : Window
     private readonly Grid _main = new() { Background = Theme.Panel, CornerRadius = new CornerRadius(Theme.PanelRadius) };
     private readonly Grid _pageHost = new();
     private readonly Grid _videoStage = new() { Background = Theme.Black(1), Visibility = Visibility.Collapsed };
-    private readonly Border _videoArt = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
     private readonly QueuePanel _panel;
-    private readonly Border _panelShadow = new() { Background = Theme.Black(0.35), Visibility = Visibility.Collapsed };
+    /// 좁은 창에서 본문 위에 뜬 패널의 그림자 (Mac: 검정 0.55, 반경 28, 왼쪽으로 10)
+    private readonly Border _panelShadow = new() { IsHitTestVisible = false };
+    private TintShadow? _panelShadowEffect;
+    /// 아트가 재생 막대 ↔ 오른쪽 패널로 날아가는 층 (창 맨 위)
+    private readonly Canvas _flyLayer = new() { IsHitTestVisible = false };
+    /// 사이드바에서 고른 칸 바탕 (칸 사이를 미끄러진다)
+    private readonly Border _navHighlight = new() { Background = Theme.Fill, CornerRadius = new CornerRadius(8), VerticalAlignment = VerticalAlignment.Top, IsHitTestVisible = false, Opacity = 0 };
+    private bool _panelShown;
+    private double _panelColumn;
+    private static readonly Curve PanelCurve = Curve.Spring(0.58, 0.84);
+    private static readonly Curve PageCurve = Curve.Spring(0.42, 0.88);
+    private static readonly Curve NavCurve = Curve.Spring(0.4, 0.82);
     private readonly StackPanel _navList = new() { Spacing = 2 };
     private readonly PlaylistSection _playlists;
     private readonly Grid _accountRow = new();
@@ -53,7 +63,6 @@ public sealed class MainWindow : Window
         Margin = new Thickness(0, 0, 0, 16),
         MaxWidth = 520,
     };
-    private string? _videoArtFor;
 
     public MainWindow()
     {
@@ -105,20 +114,22 @@ public sealed class MainWindow : Window
         };
         _root.Children.Add(titleBar);
 
+        // 사이드바(+간격) | 본문 | 패널 자리(+간격). 패널 자리 폭은 패널이 열리고 닫힐 때 스프링으로 바뀐다 (본문이 자리를 내준다).
         _body = new Grid
         {
             Margin = new Thickness(Theme.Gutter, 0, Theme.Gutter, 0),
-            ColumnSpacing = Theme.Gutter,
             ColumnDefinitions =
             {
-                new ColumnDefinition { Width = new GridLength(Theme.SidebarWidth) },
+                new ColumnDefinition { Width = new GridLength(Theme.SidebarWidth + Theme.Gutter) },
                 new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) },
                 new ColumnDefinition { Width = new GridLength(0) },
             },
         };
         Grid.SetRow(_body, 1);
         _root.Children.Add(_body);
-        _body.Children.Add(BuildSidebar());
+        var sidebar = (FrameworkElement)BuildSidebar();
+        sidebar.Margin = new Thickness(0, 0, Theme.Gutter, 0);
+        _body.Children.Add(sidebar);
 
         Grid.SetColumn(_main, 1);
         // 소리 엔진 (평소엔 보이지 않음) · 페이지 · 영상 무대 · (좁은 창의) 떠 있는 패널
@@ -136,8 +147,12 @@ public sealed class MainWindow : Window
         _body.SizeChanged += (_, _) => LayoutPanel();
 
         _playerBar.Margin = new Thickness(Theme.Gutter);
+        _playerBar.VerticalAlignment = VerticalAlignment.Top;
         Grid.SetRow(_playerBar, 2);
         _root.Children.Add(_playerBar);
+        Grid.SetRowSpan(_flyLayer, 3);
+        Canvas.SetZIndex(_flyLayer, 100);
+        _root.Children.Add(_flyLayer);
 
         Content = _root;
         SetTitleBar(titleBar);
@@ -168,6 +183,58 @@ public sealed class MainWindow : Window
         };
 
         _ = StartAsync();
+    }
+
+    /// <summary>
+    /// 시험용 (GitHub Actions에서 움직임을 찍으려고): "초:동작" 목록을 차례로 한다. 동작마다 시각을 logs\steps.log에 적는다.
+    /// 동작: queue·lyrics(패널 탭 누르기), video(영상 보기 켜고 끄기), home·explore·library(사이드바), genres(페이지 들어가기), back(뒤로),
+    /// rapid(패널을 0.3초 간격으로 세 번 누르기)
+    /// </summary>
+    private async Task RunTestStepsAsync(string spec)
+    {
+        var log = System.IO.Path.Combine(AppPaths.Data, "logs", "steps.log");
+        System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(log)!);
+        var start = DateTime.Now;
+        System.IO.File.AppendAllText(log, $"{start:HH:mm:ss.fff} start animations={Ui.AnimationsEnabled} slowmo={Motion.TimeScale}\n");
+        foreach (var step in spec.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+        {
+            var parts = step.Split(':');
+            if (parts.Length != 2 || !double.TryParse(parts[0], System.Globalization.CultureInfo.InvariantCulture, out var at)) continue;
+            var wait = start.AddSeconds(at) - DateTime.Now;
+            if (wait > TimeSpan.Zero) await Task.Delay(wait);
+            System.IO.File.AppendAllText(log, $"{DateTime.Now:HH:mm:ss.fff} {parts[1]}\n");
+            try
+            {
+            switch (parts[1])
+            {
+                case "queue": TogglePanel(PanelTab.Queue); break;
+                case "lyrics": TogglePanel(PanelTab.Lyrics); break;
+                case "video": _player.SetVideoOpen(!_player.IsVideoOpen); break;
+                case "home": _navigator.Select(SidebarSection.Home); break;
+                case "explore": _navigator.Select(SidebarSection.Explore); break;
+                case "library": _navigator.Select(SidebarSection.Library); break;
+                case "genres": _navigator.Push(new BrowseEndpoint("FEmusic_moods_and_genres"), "분위기 및 장르"); break;
+                case "back": _navigator.Back(); break;
+                case "card":
+                    // 지금 페이지의 첫 재생목록·앨범 카드를 연다 (재생목록 머리 등장 확인용)
+                    var card = _navigator.Model(_navigator.Current).Shelves.SelectMany(s => s.Items)
+                        .FirstOrDefault(i => i.Kind is MediaKind.Playlist or MediaKind.Album && !i.PlaysOnClick);
+                    if (card != null) Open(card);
+                    break;
+                case "rapid":
+                    for (var i = 0; i < 3; i++)
+                    {
+                        TogglePanel(PanelTab.Queue);
+                        await Task.Delay(300);
+                    }
+                    break;
+            }
+            }
+            catch (Exception error)
+            {
+                System.IO.File.AppendAllText(log, $"{DateTime.Now:HH:mm:ss.fff} 실패 {parts[1]}: {error}\n");
+            }
+        }
     }
 
     /// <summary>시험용: 그린 아이콘 전부 (이름 · 24px · 사이드바와 같은 줄)</summary>
@@ -252,6 +319,8 @@ public sealed class MainWindow : Window
                 await _player.PlayAsync(new PlayTarget(VideoId: testVideoId));
                 var panel = Environment.GetEnvironmentVariable("MUSICPROTO_TEST_PANEL");
                 if (panel is "queue" or "lyrics") _player.TogglePanel(panel == "queue" ? PanelTab.Queue : PanelTab.Lyrics);
+                // MUSICPROTO_TEST_STEPS="초:동작,…"면 곡을 튼 뒤 그 시각마다 동작을 한다 (움직임을 화면 사진으로 확인하려고)
+                if (Environment.GetEnvironmentVariable("MUSICPROTO_TEST_STEPS") is { Length: > 0 } steps) _ = RunTestStepsAsync(steps);
             }
         }
         catch (Exception error)
@@ -313,7 +382,10 @@ public sealed class MainWindow : Window
         {
             _navList.Children.Add(NavRow(section));
         }
-        sidebar.Children.Add(_navList);
+        var navHost = new Grid();
+        navHost.Children.Add(_navHighlight);
+        navHost.Children.Add(_navList);
+        sidebar.Children.Add(navHost);
 
         var divider = new Border { Height = 1, Background = Theme.Divider, Margin = new Thickness(8, 12, 8, 10) };
         Grid.SetRow(divider, 1);
@@ -344,14 +416,36 @@ public sealed class MainWindow : Window
 
     private void RenderNav()
     {
+        Border? selectedRow = null;
         foreach (var child in _navList.Children.OfType<Border>())
         {
             var selected = child.Tag is SidebarSection section && section == _navigator.Section;
-            child.Background = selected ? Theme.Fill : Theme.Transparent;
+            if (selected) selectedRow = child;
             // Mac 사이드바처럼 고른 칸은 채운 아이콘 (house → house.fill)
             if (child.Tag is SidebarSection tagged && child.Child is StackPanel { Children: [FrameworkElement icon, ..] })
                 Ui.SetIcon(icon, tagged.IconGlyph(selected));
         }
+        MoveNavHighlight(selectedRow);
+    }
+
+    /// <summary>고른 칸 바탕이 그 칸으로 미끄러진다 (Mac matchedGeometryEffect "navSelection", 스프링 0.4초)</summary>
+    private void MoveNavHighlight(Border? row)
+    {
+        if (row == null)
+        {
+            _navHighlight.Opacity = 0;
+            return;
+        }
+        if (row.ActualHeight <= 0)
+        {
+            Motion.AfterLayout(row, () => MoveNavHighlight(row));
+            return;
+        }
+        var y = row.ActualOffset.Y;
+        _navHighlight.Height = row.ActualHeight;
+        if (_navHighlight.Opacity > 0) Motion.Y(_navHighlight, y, NavCurve);
+        else Motion.SetY(_navHighlight, y);
+        _navHighlight.Opacity = 1;
     }
 
     /// <summary>사이드바 맨 아래: 로그인했으면 프로필(사진·이름·핸들) 버튼 → 계정 메뉴, 아니면 로그인 + 설정</summary>
@@ -567,11 +661,24 @@ public sealed class MainWindow : Window
             Client = () => _navigator.Client,
         });
 
-        // 들어가면 오른쪽에서, 뒤로 가면 왼쪽에서, 섹션을 바꾸면 제자리에서 떠오르며
-        page.Transitions = [new EntranceThemeTransition { FromHorizontalOffset = direction * 80, FromVerticalOffset = direction == 0 ? 16 : 0 }];
-        _pageHost.Children.Clear();
+        // Mac pageTransition (스프링 0.42초, 감쇠 0.88):
+        // 들어가면 새 페이지는 오른쪽 80에서, 옛 페이지는 왼쪽 40으로 / 뒤로 가면 반대로 /
+        // 섹션을 바꾸면 새 페이지는 제자리에서 0.985배(위 기준)에서 커지며, 옛 페이지는 사라지기만.
+        var old = _pageHost.Children.OfType<FrameworkElement>().ToList();
         _pageHost.Children.Add(page);
         _currentPage = page;
+        foreach (var o in old)
+        {
+            o.IsHitTestVisible = false;
+            if (direction != 0) Motion.X(o, direction * -40, PageCurve);
+            Motion.Opacity(o, 0, PageCurve, done: () => _pageHost.Children.Remove(o));
+        }
+        if (old.Count > 0)
+        {
+            if (direction != 0) Motion.X(page, 0, PageCurve, from: direction * 80);
+            else Motion.Scale(page, 1, PageCurve, 0.5, 0, from: 0.985);
+            Motion.Opacity(page, 1, PageCurve, from: 0);
+        }
         _ = model.LoadIfNeededAsync();
     }
 
@@ -622,54 +729,153 @@ public sealed class MainWindow : Window
     private void OnPlayerChanged()
     {
         LayoutPanel();
-        UpdateVideoStage();
+        SyncVideo();
     }
 
-    /// <summary>패널 폭과 자리: 본문이 560보다 좁아지면 본문 옆이 아니라 본문 위에 띄운다 (Mac panelLayout)</summary>
+    /// <summary>
+    /// 패널 폭과 자리: 본문이 560보다 좁아지면 본문 옆이 아니라 본문 위에 띄운다 (Mac panelLayout).
+    /// 열고 닫을 때만 움직인다 (Mac: 스프링 0.58초, 감쇠 0.84):
+    /// 패널은 오른쪽 밖에서 밀려 들어오며 나타나고, 본문은 그만큼 자리를 내준다. 재생 막대의 아트는 패널로 날아간다.
+    /// 플레이어 상태는 1초에 몇 번씩 바뀌므로 여닫힘이 바뀐 때만 움직임을 시작한다.
+    /// </summary>
     private void LayoutPanel()
     {
+        if (_body.ActualWidth <= 0) return;
         var room = _body.ActualWidth - Theme.SidebarWidth - Theme.Gutter * 2;
         var width = Math.Min(360, Math.Max(300, room - MinMainWidth));
         var overlays = room - width < MinMainWidth;
+        var panelWidth = overlays ? 340 : width;
         var show = ShowsPanel;
 
-        if (_panelOverlays != overlays || (_panel.Parent == null) == show)
+        if (show != _panelShown)
         {
-            // 자리를 옮긴다 (옆 칸 ↔ 본문 위)
-            (_panel.Parent as Panel)?.Children.Remove(_panel);
-            (_panelShadow.Parent as Panel)?.Children.Remove(_panelShadow);
-            _panelOverlays = overlays;
-            if (show)
-            {
-                _panel.Transitions = [new EntranceThemeTransition { FromHorizontalOffset = 120 }];
-                if (overlays)
-                {
-                    _panelShadow.Visibility = Visibility.Visible;
-                    _main.Children.Add(_panelShadow);
-                    _main.Children.Add(_panel);
-                }
-                else
-                {
-                    Grid.SetColumn(_panel, 2);
-                    _body.Children.Add(_panel);
-                }
-            }
+            _panelShown = show;
+            if (show) OpenPanel(overlays, panelWidth);
+            else CloseSidePanel();
+            return;
         }
-        var column = show && !overlays ? width : 0;
-        if (Math.Abs(_body.ColumnDefinitions[2].Width.Value - column) > 0.5) _body.ColumnDefinitions[2].Width = new GridLength(column);
+        if (!show || Motion.IsRunning(_body, "panel")) return;
+        // 열린 채로 창 크기가 바뀜: 자리·폭을 바로 맞춘다
+        if (overlays != _panelOverlays || Math.Abs(_panel.Width - panelWidth) > 0.5) PlacePanel(overlays, panelWidth);
+        SetPanelColumn(overlays ? 0 : panelWidth + Theme.Gutter);
+    }
+
+    private void SetPanelColumn(double value)
+    {
+        _panelColumn = value;
+        var width = Math.Max(0, value);
+        if (Math.Abs(_body.ColumnDefinitions[2].Width.Value - width) > 0.05) _body.ColumnDefinitions[2].Width = new GridLength(width);
+    }
+
+    /// <summary>패널을 제자리에 둔다: 본문 옆이면 본문+패널 칸에 걸쳐 오른쪽 끝, 좁은 창이면 본문 위 오른쪽 (그림자와 함께)</summary>
+    private void PlacePanel(bool overlays, double width)
+    {
+        _panelOverlays = overlays;
+        _panel.Width = width;
+        _panel.HorizontalAlignment = HorizontalAlignment.Right;
+        _panelShadow.Width = width;
+        _panelShadow.HorizontalAlignment = HorizontalAlignment.Right;
+        var parent = overlays ? _main : _body;
+        if (_panel.Parent == parent) return;
+        (_panel.Parent as Panel)?.Children.Remove(_panel);
+        (_panelShadow.Parent as Panel)?.Children.Remove(_panelShadow);
         if (overlays)
         {
-            _panel.Width = 340;
-            _panel.HorizontalAlignment = HorizontalAlignment.Right;
-            _panelShadow.Width = 340 + 24;
-            _panelShadow.HorizontalAlignment = HorizontalAlignment.Right;
-            _panelShadow.CornerRadius = new CornerRadius(Theme.PanelRadius);
+            _main.Children.Add(_panelShadow);
+            _main.Children.Add(_panel);
+            _panelShadowEffect ??= new TintShadow(_panelShadow, 28, 0, 0.55, inset: 0, offsetX: -10);
+            _panelShadowEffect.SetColor(Colors.Black, animate: false);
+            Canvas.SetZIndex(_panelShadow, 4);
+            Canvas.SetZIndex(_panel, 4);
         }
         else
         {
-            _panel.Width = double.NaN;
-            _panel.HorizontalAlignment = HorizontalAlignment.Stretch;
+            Grid.SetColumn(_panel, 1);
+            Grid.SetColumnSpan(_panel, 2);
+            Canvas.SetZIndex(_panel, 1);
+            _body.Children.Add(_panel);
         }
+    }
+
+    private void OpenPanel(bool overlays, double width)
+    {
+        // 닫히는 중에 다시 열면 지금 자리에서 되돌아온다
+        var reopening = _panel.Parent != null;
+        _panel.Refresh();
+        PlacePanel(overlays, width);
+        var offset = width + Theme.Gutter;
+        if (!reopening)
+        {
+            Motion.CancelAll(_panel);
+            _panel.Opacity = 0;
+        }
+        // 아트가 날아갈 도착점: 패널이 제자리에 있을 때의 아트 자리
+        Motion.Cancel(_panel, "x");
+        var startX = _panel.Translation.X;
+        _panel.Translation = default;
+        _root.UpdateLayout();
+        var target = _panel.ArtTarget;
+        var to = target.ActualWidth > 0 ? ArtFlight.Bounds(target, _root) : default;
+
+        Motion.X(_panel, 0, PanelCurve, from: reopening ? startX : offset);
+        Motion.Opacity(_panel, 1, PanelCurve);
+        if (overlays)
+        {
+            Motion.X(_panelShadow, 0, PanelCurve, from: reopening ? startX : offset);
+            Motion.Opacity(_panelShadow, 1, PanelCurve, from: reopening ? null : 0);
+            Motion.Animate(_body, "panel", _panelColumn, 0, PanelCurve, SetPanelColumn);
+        }
+        else
+        {
+            Motion.Animate(_body, "panel", _panelColumn, width + Theme.Gutter, PanelCurve, SetPanelColumn);
+        }
+
+        var source = _playerBar.ArtElement;
+        var from = source.ActualWidth > 0 && source.XamlRoot != null ? ArtFlight.Bounds(source, _root) : default;
+        var brush = _playerBar.ArtBrush;
+        _playerBar.SetArtHidden(true);
+        _playerBar.SetPanelOpen(true, PanelCurve);
+        _panel.SetArtHidden(true);
+        ArtFlight.Fly(_flyLayer, from, to, 6, _panel.ArtRadius, brush, PanelCurve, FinishArtFlight);
+    }
+
+    /// <summary>패널을 닫는다: 오른쪽으로 밀려 나가며 사라지고, 본문이 다시 넓어지고, 아트는 재생 막대로 돌아간다</summary>
+    private void CloseSidePanel()
+    {
+        if (_panel.Parent == null) return;
+        var offset = _panel.Width + Theme.Gutter;
+        var source = _panel.ArtTarget;
+        var from = source.ActualWidth > 0 && _panel.Opacity > 0.05 ? ArtFlight.Bounds(source, _root) : default;
+        var brush = _panel.ArtBrush;
+        var target = _playerBar.ArtElement;
+        var to = target.ActualWidth > 0 && _playerBar.Visibility == Visibility.Visible ? ArtFlight.Bounds(target, _root) : default;
+        _panel.SetArtHidden(true);
+        _playerBar.SetArtHidden(true);
+        _playerBar.SetPanelOpen(false, PanelCurve);
+        ArtFlight.Fly(_flyLayer, from, to, _panel.ArtRadius, 6, brush, PanelCurve, FinishArtFlight);
+
+        Motion.X(_panel, offset, PanelCurve);
+        Motion.Opacity(_panel, 0, PanelCurve, done: () =>
+        {
+            if (_panelShown) return;
+            (_panel.Parent as Panel)?.Children.Remove(_panel);
+            (_panelShadow.Parent as Panel)?.Children.Remove(_panelShadow);
+            Motion.Reset(_panel);
+            _panel.SetArtHidden(false);
+        });
+        if (_panelShadow.Parent != null)
+        {
+            Motion.X(_panelShadow, offset, PanelCurve);
+            Motion.Opacity(_panelShadow, 0, PanelCurve);
+        }
+        Motion.Animate(_body, "panel", _panelColumn, 0, PanelCurve, SetPanelColumn);
+    }
+
+    /// <summary>날아간 아트가 내려앉으면: 지금 상태대로 진짜 아트를 보인다</summary>
+    private void FinishArtFlight()
+    {
+        _panel.SetArtHidden(false);
+        _playerBar.SetArtHidden(_panelShown);
     }
 
     private void TogglePanel(PanelTab tab)
@@ -680,72 +886,350 @@ public sealed class MainWindow : Window
 
     // MARK: Video
 
+    private static readonly Curve VideoOpenCurve = Curve.Spring(0.75, 0.9);
+    private static readonly Curve VideoCloseCurve = Curve.Spring(0.45, 0.95);
+    private static readonly Curve StageAppearCurve = Curve.Spring(0.62, 0.8);
+    private static readonly Curve StageTitleCurve = Curve.Spring(0.45, 0.85);
+
+    /// 무대 가운데서 번지는 아트 색 (반경 30에서 0.45 → 0.12 → 560에서 투명)
+    private readonly Border _stageTint = new() { Width = 1120, Height = 1120, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, IsHitTestVisible = false };
+    private readonly GradientStop[] _stageTintStops = [new() { Offset = 30.0 / 560 }, new() { Offset = 0.5 }, new() { Offset = 1 }];
+    private readonly Grid _videoLayout = new() { Padding = new Thickness(28, 16, 28, 24), RowSpacing = 18 };
+    private Button? _videoClose;
+    private readonly Border _videoLabel = new() { CornerRadius = new CornerRadius(12), Background = Theme.Fill, Padding = new Thickness(10, 5, 10, 5), HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
+    private readonly TextBlock _videoLabelText = Ui.Text("", 12, FontWeights.SemiBold, Theme.TextSecondary);
+    /// 16:9 틀이 놓이는 칸 (원근이 여기 걸린다)
+    private readonly Grid _videoArea = new();
+    /// 틀 + 틀 뒤 색 번짐: 등장할 때 기울어진 채 아래에서 떠오른다
+    private readonly Grid _videoFrameHost = new() { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+    private readonly Border _videoGlowHost = new() { IsHitTestVisible = false };
+    /// 기울기(3D)를 거는 칸: 배율·이동을 쓰는 요소에는 3D 변환을 못 걸어서 한 겹 안쪽에 둔다
+    private readonly Grid _videoTilt = new();
+    private TintShadow? _videoGlow;
+    private readonly Grid _videoFrame = new() { Background = Theme.Black(1), BorderBrush = Theme.White(0.08), BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(14) };
+    private readonly Grid _videoCover = new();
+    private readonly Grid _videoTitle = new() { HorizontalAlignment = HorizontalAlignment.Center };
+    /// 영상 위 클릭 = 재생/일시정지 (웹 페이지에 클릭이 닿지 않게 막는 층이기도 하다)
+    private readonly Grid _videoHit = new() { Background = Theme.Transparent, Visibility = Visibility.Collapsed };
+    private readonly Border _videoBadge = new() { Width = 72, Height = 72, CornerRadius = new CornerRadius(36), Background = Theme.Black(0.55), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center, Opacity = 0, IsHitTestVisible = false };
+    private bool _videoShown;
+    private bool _videoLive;
+    private string? _videoTrackId;
+    private double _iris = 1;
+    private Microsoft.UI.Composition.CompositionEllipseGeometry? _irisGeometry;
+    private int _videoTintGeneration;
+    private int _badgeGeneration;
+    private Windows.Foundation.Size _videoFrameSize;
+
+    /// <summary>
+    /// 영상 보기 무대 (Mac VideoStage.swift): 본문을 검은 무대로 덮는다.
+    /// 위 왼쪽 닫기(⌄) · 오른쪽 버전 표시 / 가운데 16:9 틀 / 아래 제목·아티스트.
+    /// </summary>
     private void BuildVideoStage()
     {
-        _videoStage.Children.Add(_videoArt);
-        var close = Ui.CircleButton(Glyph.ChevronDown, "영상 닫기 (Esc)", 36, () => _player.SetVideoOpen(false), filled: true);
-        close.HorizontalAlignment = HorizontalAlignment.Right;
-        close.VerticalAlignment = VerticalAlignment.Top;
-        close.Margin = new Thickness(0, 16, 16, 0);
-        Canvas.SetZIndex(close, 2);
-        _videoStage.Children.Add(close);
-        _videoStage.SizeChanged += (_, _) => UpdateVideoStage();
+        var tint = new RadialGradientBrush();
+        foreach (var stop in _stageTintStops) tint.GradientStops.Add(stop);
+        _stageTint.Background = tint;
+        _videoStage.Children.Add(_stageTint);
+
+        _videoLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        _videoLayout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        _videoLayout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        var header = new Grid();
+        _videoClose = Ui.CircleButton(Glyph.ChevronDown, "영상 닫기 (Esc)", 32, () => _player.SetVideoOpen(false), filled: true);
+        _videoClose.HorizontalAlignment = HorizontalAlignment.Left;
+        header.Children.Add(_videoClose);
+        _videoLabel.Child = _videoLabelText;
+        header.Children.Add(_videoLabel);
+        _videoLayout.Children.Add(header);
+
+        _videoGlow = new TintShadow(_videoGlowHost, 50, 0, 0.55, inset: 6, plate: Colors.Black);
+        _videoFrame.Children.Add(_videoCover);
+        RoundedClip.Apply(_videoFrame, 14);
+        _videoTilt.Children.Add(_videoGlowHost);
+        _videoTilt.Children.Add(_videoFrame);
+        _videoFrameHost.Children.Add(_videoTilt);
+        _videoArea.Children.Add(_videoFrameHost);
+        Grid.SetRow(_videoArea, 1);
+        _videoLayout.Children.Add(_videoArea);
+        Grid.SetRow(_videoTitle, 2);
+        _videoLayout.Children.Add(_videoTitle);
+        _videoStage.Children.Add(_videoLayout);
+
+        _videoArea.SizeChanged += (_, _) => LayoutVideo();
+        _videoLayout.SizeChanged += (_, _) => LayoutVideo();
+
+        _videoBadge.Child = Ui.Icon(Glyph.Play, 28, Theme.TextPrimary);
+        ((FrameworkElement)_videoBadge.Child).HorizontalAlignment = HorizontalAlignment.Center;
+        ((FrameworkElement)_videoBadge.Child).VerticalAlignment = VerticalAlignment.Center;
+        _videoHit.Children.Add(_videoBadge);
+        _videoHit.Tapped += (_, e) =>
+        {
+            e.Handled = true;
+            var wasPlaying = _player.IsPlaying;
+            _player.TogglePlayPause();
+            FlashBadge(wasPlaying ? Glyph.Pause : Glyph.Play);
+        };
+        _main.Children.Add(_videoHit);
+        RoundedClip.Apply(_web.View, 14);
     }
 
     /// <summary>
-    /// 영상 보기: 본문을 검은 무대로 덮고, 숨어 있던 재생 웹뷰를 가운데 16:9 틀로 보이게 한다 (같은 플레이어라 소리가 끊기지 않는다).
-    /// 웹뷰를 다른 부모로 옮기지 않고 같은 자리에서 크기·순서만 바꾼다 (WebView2는 부모를 바꾸면 다시 만들어질 수 있다).
-    /// 영상이 없는 곡은 큰 아트를 보여 준다.
+    /// 플레이어 상태가 바뀔 때마다 불린다. 열림·닫힘·곡이 바뀐 순간에만 움직임을 시작하고,
+    /// 그 밖에는 웹뷰의 크기·투명도를 건드리지 않는다 (움직임이 그 값을 쥐고 있다).
     /// </summary>
-    private void UpdateVideoStage()
+    private void SyncVideo()
     {
         var open = _player.IsVideoOpen && _player.Current != null;
-        _videoStage.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
-        Canvas.SetZIndex(_videoStage, open ? 2 : 0);
-        var view = _web.View;
-        var hasVideo = open && _player.Current?.VideoVersionId != null;
+        if (open != _videoShown)
+        {
+            _videoShown = open;
+            if (open) OpenVideo();
+            else CloseVideo();
+            return;
+        }
+        if (open && _player.Current is { } track && track.VideoId != _videoTrackId)
+        {
+            // 열린 채로 곡이 바뀜: 그림·제목을 바꾸고, 새 영상이 뜰 때까지 그림으로 가린다
+            ShowVideoTrack(track, animated: true);
+            HideLive(Curve.EaseOut(0.2));
+            RevealLive(1.0);
+        }
+    }
+
+    /// <summary>
+    /// 열기 (Mac: 스프링 0.75초): 재생 막대 쪽(왼쪽 아래)에서 원이 퍼지며 무대가 열리고, 뒤 페이지는 0.94배로 물러나며 반쯤 흐려진다.
+    /// 무대 안은 0.08초 뒤 스프링(0.62초)으로: 색이 번지고, 틀이 16° 기운 채 80 아래에서 0.8배로 떠올라 제자리에 서고,
+    /// 닫기 단추·제목이 따라 나타난다. 그동안 그림을 보여 주다가 실제 영상(웹뷰)이 녹아들며 바뀐다.
+    /// </summary>
+    private void OpenVideo()
+    {
+        var track = _player.Current!;
+        Motion.CancelAll(_videoStage);
+        _videoStage.Opacity = 1;
+        _videoStage.Visibility = Visibility.Visible;
+        Canvas.SetZIndex(_videoStage, 2);
+        ShowVideoTrack(track, animated: false);
+        _videoStage.UpdateLayout();
+        LayoutVideo();
+
+        // 무대: 원이 퍼진다
+        Motion.Animate(_videoStage, "iris", _iris >= 1 ? 0 : _iris, 1, VideoOpenCurve, SetIris, done: () => SetIris(1));
+        // 뒤 페이지: 물러나며 흐려진다 (Mac은 흐림 16도 있지만 WinUI엔 요소 흐림이 없다)
+        Motion.Scale(_pageHost, 0.94, VideoOpenCurve);
+        Motion.Opacity(_pageHost, 0.5, VideoOpenCurve);
+
+        // 무대 안쪽 등장
+        const double delay = 0.08;
+        Motion.Scale(_stageTint, 1, StageAppearCurve, delay: delay, from: 0.4);
+        Motion.Opacity(_stageTint, 1, StageAppearCurve, delay, from: 0);
+        Motion.Opacity(_videoClose!, 1, StageAppearCurve, delay, from: 0);
+        Motion.Y(_videoClose!, 0, StageAppearCurve, delay, from: -10);
+        Motion.Opacity(_videoLabel, 1, StageAppearCurve, delay, from: 0);
+        Motion.Opacity(_videoTitle, 1, StageAppearCurve, delay, from: 0);
+        Motion.Y(_videoTitle, 0, StageAppearCurve, delay, from: 24);
+        Motion.Opacity(_videoFrameHost, 1, StageAppearCurve, delay, from: 0);
+        Motion.Y(_videoFrameHost, 0, StageAppearCurve, delay, from: 80);
+        Motion.Scale(_videoFrameHost, 1, StageAppearCurve, delay: delay, from: 0.8);
+        var tilt = new Microsoft.UI.Xaml.Media.Media3D.CompositeTransform3D();
+        _videoTilt.Transform3D = tilt;
+        Motion.Animate(_videoTilt, "tilt", 16, 0, StageAppearCurve, v =>
+        {
+            tilt.CenterY = _videoTilt.ActualHeight;
+            tilt.CenterX = _videoTilt.ActualWidth / 2;
+            tilt.RotationX = v;
+        }, delay, done: () => _videoTilt.Transform3D = null);
+        Motion.Scale(_videoGlowHost, 1.04, StageAppearCurve, delay: delay, from: 0.6);
+        Motion.Animate(_videoGlowHost, "glow", 0, 0.9, StageAppearCurve, v => { if (_videoGlow != null) _videoGlow.Opacity = Math.Clamp(v, 0, 1); }, delay);
+
+        // 실제 영상: 웹뷰를 틀 자리에 두되 안 보이게 → 노래가 영상 버전으로 바뀌면 1초, 처음부터 영상이면 0.6초 뒤 녹아든다
+        HideLive(null);
+        RevealLive(track.IsVideo ? 0.6 : 1.0);
+    }
+
+    /// <summary>
+    /// 닫기 (Mac: 스프링 0.45초): 웹뷰를 먼저 감추고, 원이 왼쪽 아래로 오므라들며 사라진다. 뒤 페이지는 제자리로.
+    /// 웹뷰는 바로 감춘다: 닫는 순간 노래 버전으로 돌아가며 웹 페이지 전체 화면이 잠깐 비치기 때문.
+    /// </summary>
+    private void CloseVideo()
+    {
+        HideLive(null, park: true);
+        Motion.Animate(_videoStage, "iris", _iris, 0, VideoCloseCurve, SetIris);
+        Motion.Opacity(_videoStage, 0, VideoCloseCurve, done: () =>
+        {
+            if (_videoShown) return;
+            _videoStage.Visibility = Visibility.Collapsed;
+            _videoStage.Opacity = 1;
+            Canvas.SetZIndex(_videoStage, 0);
+            SetIris(1);
+        });
+        Motion.Scale(_pageHost, 1, VideoCloseCurve);
+        Motion.Opacity(_pageHost, 1, VideoCloseCurve);
+        _videoHit.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>원으로 드러내기: 중심은 무대 왼쪽 아래(재생 막대의 아트 쪽), 반지름은 대각선의 1.05배 × 진행도</summary>
+    private void SetIris(double progress)
+    {
+        _iris = progress;
+        var visual = Microsoft.UI.Xaml.Hosting.ElementCompositionPreview.GetElementVisual(_videoStage);
+        if (progress >= 1)
+        {
+            visual.Clip = null;
+            _irisGeometry = null;
+            return;
+        }
+        if (_irisGeometry == null)
+        {
+            _irisGeometry = visual.Compositor.CreateEllipseGeometry();
+            visual.Clip = visual.Compositor.CreateGeometricClip(_irisGeometry);
+        }
+        var (w, h) = (_videoStage.ActualWidth, _videoStage.ActualHeight);
+        var radius = (float)(Math.Sqrt(w * w + h * h) * 1.05 * Math.Max(progress, 0.001));
+        _irisGeometry.Center = new System.Numerics.Vector2(36, (float)(h - 20));
+        _irisGeometry.Radius = new System.Numerics.Vector2(radius, radius);
+    }
+
+    /// <summary>무대 내용: 버전 표시, 틀 안의 그림(영상이면 썸네일 가득, 노래면 아트를 여백 28로), 아래 제목</summary>
+    private void ShowVideoTrack(QueueTrack track, bool animated)
+    {
+        _videoTrackId = track.VideoId;
+        var hasVideo = track.VideoVersionId != null;
+        _videoLabelText.Text = !hasVideo ? "이 곡은 뮤직비디오가 없어요" : !track.IsVideo ? "뮤직비디오" : "";
+        _videoLabel.Visibility = _videoLabelText.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        var cover = new Grid { Background = Theme.Black(1) };
         if (hasVideo)
         {
-            var availableWidth = Math.Max(160, _main.ActualWidth - 96);
-            var availableHeight = Math.Max(90, _main.ActualHeight - 120);
-            var width = Math.Min(availableWidth, availableHeight * 16 / 9);
-            view.Width = width;
-            view.Height = width * 9 / 16;
-            view.HorizontalAlignment = HorizontalAlignment.Center;
-            view.VerticalAlignment = VerticalAlignment.Center;
-            view.Opacity = 1;
-            view.IsHitTestVisible = true;
-            Canvas.SetZIndex(view, 3);
-            _videoArt.Visibility = Visibility.Collapsed;
+            var url = track.IsVideo ? track.ThumbnailUrl : track.Alternate?.ThumbnailUrl ?? track.ThumbnailUrl;
+            var art = Ui.Art(JsonPath.Resized(url, 640) ?? url, 640, 360, 0);
+            art.Width = double.NaN;
+            art.Height = double.NaN;
+            cover.Children.Add(art);
         }
         else
         {
+            var art = Ui.Art(JsonPath.Resized(track.ThumbnailUrl, 720) ?? track.ThumbnailUrl, 360, 360, 8);
+            art.Margin = new Thickness(28);
+            art.Width = double.NaN;
+            art.Height = double.NaN;
+            var square = new Viewbox { Child = new Border { Width = 360, Height = 360, CornerRadius = new CornerRadius(8), Background = art.Background }, Margin = new Thickness(28) };
+            cover.Children.Add(square);
+        }
+        Swap.CrossFade(_videoCover, cover, Curve.EaseOut(0.3), animated);
+
+        var texts = new StackPanel { Spacing = 4, HorizontalAlignment = HorizontalAlignment.Center };
+        var title = Ui.Text(track.Title, 22, FontWeights.Bold);
+        title.HorizontalAlignment = HorizontalAlignment.Center;
+        texts.Children.Add(title);
+        var artist = Ui.Text(track.Artist, 14, FontWeights.Normal, Theme.TextSecondary);
+        artist.HorizontalAlignment = HorizontalAlignment.Center;
+        texts.Children.Add(artist);
+        Swap.Push(_videoTitle, texts, StageTitleCurve, animated);
+        _ = TintVideoAsync(track);
+    }
+
+    private async Task TintVideoAsync(QueueTrack track)
+    {
+        var generation = ++_videoTintGeneration;
+        if (track.ThumbnailUrl is not Uri url) return;
+        var color = await ArtColors.ForAsync(url);
+        if (generation != _videoTintGeneration || color is not { } c) return;
+        _stageTintStops[0].Color = ArtColors.WithAlpha(c, 0.45);
+        _stageTintStops[1].Color = ArtColors.WithAlpha(c, 0.12);
+        _stageTintStops[2].Color = ArtColors.WithAlpha(c, 0);
+        _videoGlow?.SetColor(c);
+    }
+
+    /// <summary>16:9 틀을 칸에 맞추고, 실제 영상(웹뷰)과 클릭 층을 그 자리에 둔다</summary>
+    private void LayoutVideo()
+    {
+        var (areaW, areaH) = (_videoArea.ActualWidth, _videoArea.ActualHeight);
+        if (areaW <= 0 || areaH <= 0) return;
+        var width = Math.Max(0, Math.Min(areaW, areaH * 16 / 9));
+        var height = width * 9 / 16;
+        _videoFrameSize = new Windows.Foundation.Size(width, height);
+        _videoFrameHost.Width = width;
+        _videoFrameHost.Height = height;
+        _videoGlowHost.Width = width;
+        _videoGlowHost.Height = height;
+        // 원근: 소실점은 틀 아래 가운데 (Mac anchor .bottom, perspective 0.5)
+        _videoArea.Transform3D = new Microsoft.UI.Xaml.Media.Media3D.PerspectiveTransform3D { Depth = Math.Max(width, height) * 2, OffsetY = height / 2 };
+        if (_videoLive || _videoHit.Visibility == Visibility.Visible) PlaceLive();
+    }
+
+    /// <summary>틀의 제자리 (본문 기준): 칸의 자리 + 가운데 정렬</summary>
+    private Windows.Foundation.Rect FrameRect()
+    {
+        var area = _videoArea.ActualOffset + _videoLayout.ActualOffset + _videoStage.ActualOffset;
+        var (w, h) = (_videoFrameSize.Width, _videoFrameSize.Height);
+        return new Windows.Foundation.Rect(area.X + (_videoArea.ActualWidth - w) / 2, area.Y + (_videoArea.ActualHeight - h) / 2, w, h);
+    }
+
+    private void PlaceLive()
+    {
+        var rect = FrameRect();
+        foreach (var element in new FrameworkElement[] { _web.View, _videoHit })
+        {
+            element.Width = rect.Width;
+            element.Height = rect.Height;
+            element.HorizontalAlignment = HorizontalAlignment.Left;
+            element.VerticalAlignment = VerticalAlignment.Top;
+            element.Margin = new Thickness(rect.X, rect.Y, 0, 0);
+        }
+    }
+
+    /// <summary>웹뷰(실제 영상)를 감춘다. park면 다 감춘 뒤 원래의 숨은 자리(2×2)로 돌려보낸다.</summary>
+    private void HideLive(Curve? curve, bool park = false)
+    {
+        _videoLive = false;
+        _videoHit.Visibility = Visibility.Collapsed;
+        var view = _web.View;
+        Motion.Cancel(view, "opacity");
+        void Park()
+        {
+            if (_videoLive) return;
             view.Width = 2;
             view.Height = 2;
+            view.Margin = new Thickness(0);
             view.HorizontalAlignment = HorizontalAlignment.Left;
             view.VerticalAlignment = VerticalAlignment.Top;
-            view.Opacity = 0;
             view.IsHitTestVisible = false;
             Canvas.SetZIndex(view, 0);
-            if (open && _player.Current is { } track)
-            {
-                var size = Math.Max(120, Math.Min(_main.ActualWidth, _main.ActualHeight) - 160);
-                _videoArt.Width = size;
-                _videoArt.Height = size;
-                // 곡이 바뀔 때만 그림을 새로 받는다 (재생 상태는 0.25초마다 바뀐다)
-                if (_videoArtFor != track.VideoId)
-                {
-                    _videoArtFor = track.VideoId;
-                    var art = Ui.Art(JsonPath.Resized(track.ThumbnailUrl, 600) ?? track.ThumbnailUrl, size, size, 12);
-                    _videoArt.CornerRadius = art.CornerRadius;
-                    _videoArt.Background = art.Background;
-                }
-                _videoArt.Visibility = Visibility.Visible;
-            }
         }
-        // 떠 있는 패널은 영상 위에
-        if (_panel.Parent == _main) Canvas.SetZIndex(_panel, 4);
-        if (_panelShadow.Parent == _main) Canvas.SetZIndex(_panelShadow, 4);
+        if (curve is { } c) Motion.Opacity(view, 0, c, done: park ? Park : null);
+        else
+        {
+            view.Opacity = 0;
+            if (park) Park();
+        }
+    }
+
+    /// <summary>몇 초 뒤 실제 영상이 0.45초 easeInOut으로 녹아든다 (영상이 없는 곡이면 그림 그대로)</summary>
+    private void RevealLive(double after)
+    {
+        if (_player.Current?.VideoVersionId == null) return;
+        var view = _web.View;
+        PlaceLive();
+        view.IsHitTestVisible = false;
+        Canvas.SetZIndex(view, 3);
+        Canvas.SetZIndex(_videoHit, 4);
+        _videoHit.Visibility = Visibility.Visible;
+        _videoLive = true;
+        Motion.Opacity(view, 1, Curve.EaseInOut(0.45), after, from: view.Opacity);
+    }
+
+    /// <summary>영상을 누르면 가운데에 재생/일시정지 표시가 튀어 올랐다가(스프링 0.3초) 0.65초 뒤 사라진다</summary>
+    private async void FlashBadge(string glyph)
+    {
+        Ui.SetIcon((FrameworkElement)_videoBadge.Child, glyph);
+        var generation = ++_badgeGeneration;
+        Motion.Scale(_videoBadge, 1, Curve.Spring(0.3, 0.7), from: 0.7);
+        Motion.Opacity(_videoBadge, 1, Curve.Spring(0.3, 0.7), from: 0);
+        await Task.Delay(TimeSpan.FromMilliseconds(650 * Motion.TimeScale));
+        if (generation != _badgeGeneration) return;
+        Motion.Scale(_videoBadge, 0.7, Curve.EaseOut(0.25));
+        Motion.Opacity(_videoBadge, 0, Curve.EaseOut(0.25));
     }
 
     // MARK: Windows
