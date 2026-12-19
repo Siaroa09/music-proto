@@ -143,13 +143,22 @@ public static class Motion
     public static void Animate(object key, string channel, double from, double to, Curve curve, Action<double> apply, double delay = 0, Action? done = null)
     {
         Cancel(key, channel);
-        if (!Ui.AnimationsEnabled || curve.Duration <= 0)
+        try
         {
-            apply(to);
-            done?.Invoke();
+            if (!Ui.AnimationsEnabled || curve.Duration <= 0)
+            {
+                apply(to);
+                done?.Invoke();
+                return;
+            }
+            apply(from);
+        }
+        catch (Exception error)
+        {
+            // Windows가 막는 속성 등: 이 움직임만 버리고 화면은 계속 (오류 기록에 남긴다)
+            CrashLog.Write($"움직임 {channel}", error);
             return;
         }
-        apply(from);
         Runs.Add(new Run { Key = key, Channel = channel, From = from, To = to, Curve = curve, Apply = apply, Done = done, Start = Now + delay * TimeScale });
         if (!_hooked)
         {

@@ -56,7 +56,6 @@ public sealed class BrowseView : Grid
         BorderBrush = Theme.White(0.06),
         BorderThickness = new Thickness(1),
         Visibility = Visibility.Collapsed,
-        RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0),
     };
     private bool _stickyChipsShown;
     /// 칩 줄 머리 (고른 칩만 바뀌면 다시 만들지 않고 흰 바탕을 미끄러뜨린다)
@@ -153,6 +152,9 @@ public sealed class BrowseView : Grid
         };
         Rebuild();
     }
+
+    /// <summary>시험용: 페이지를 그 높이까지 스크롤한다 (칩 상자·위 막대 확인)</summary>
+    public void TestScroll(double offset) => _scroll.ChangeView(null, offset, null, false);
 
     /// <summary>Ctrl+F: 검색창으로</summary>
     public void FocusSearch() => _searchBox.FocusInput();
@@ -276,6 +278,11 @@ public sealed class BrowseView : Grid
                 chips.Children.Add(button);
             }
             var row = new Grid();
+            // 칩 줄이 바뀌어(새로 받은 칩 순서가 다르면) 머리를 새로 만들 때: 흰 판을 옛 줄에서 떼어 온다
+            (_chipHighlight.Parent as Panel)?.Children.Remove(_chipHighlight);
+            Motion.CancelAll(_chipHighlight);
+            _chipHighlight.Opacity = 0;
+            _chipHighlight.Width = 0;
             row.Children.Add(_chipHighlight);
             row.Children.Add(chips);
             header.Children.Add(Ui.HorizontalScroller(row));

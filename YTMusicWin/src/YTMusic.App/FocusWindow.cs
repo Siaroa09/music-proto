@@ -49,6 +49,9 @@ public sealed class FocusWindow : Window
         else Show(player);
     }
 
+    /// <summary>시험용: 열려 있으면 재생목록을 켜고 끈다</summary>
+    public static void TestToggleQueue() => _instance?.ToggleQueue();
+
     /// <summary>열려 있으면 앞으로 가져오고, 아니면 새로 연다.</summary>
     public static void Show(PlayerController player)
     {

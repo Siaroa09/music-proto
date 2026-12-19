@@ -215,6 +215,29 @@ public sealed class MainWindow : Window
                 case "library": _navigator.Select(SidebarSection.Library); break;
                 case "genres": _navigator.Push(new BrowseEndpoint("FEmusic_moods_and_genres"), "분위기 및 장르"); break;
                 case "back": _navigator.Back(); break;
+                case "next":
+                    if (_player.CurrentIndex is int current && current + 1 < _player.Queue.Count) _player.Start(current + 1);
+                    break;
+                case "repeat": _player.CycleRepeat(); break;
+                case "focus": ToggleFocus(); break;
+                case "focusqueue": FocusWindow.TestToggleQueue(); break;
+                case "scroll": _currentPage?.TestScroll(600); break;
+                case "top": _currentPage?.TestScroll(0); break;
+                case "refresh": _ = _navigator.RefreshAsync(_navigator.Model(_navigator.Current)); break;
+                case "chip":
+                    // 홈 칩 하나를 누른 것처럼 (흰 바탕이 미끄러지는지)
+                    var model = _navigator.Model(_navigator.Current);
+                    if (model.Chips.Skip(1).FirstOrDefault() is { } chip)
+                    {
+                        model.Select(chip);
+                        _ = model.ReloadAsync();
+                    }
+                    break;
+                case "search": _navigator.Push(BrowseEndpoint.Search("NewJeans"), "‘NewJeans’ 검색 결과"); break;
+                case "artist":
+                    var artist = _navigator.Model(_navigator.Current).Shelves.SelectMany(s => s.Items).FirstOrDefault(i => i.Kind == MediaKind.Artist);
+                    if (artist != null) Open(artist);
+                    break;
                 case "card":
                     // 지금 페이지의 첫 재생목록·앨범 카드를 연다 (재생목록 머리 등장 확인용)
                     var card = _navigator.Model(_navigator.Current).Shelves.SelectMany(s => s.Items)
@@ -1183,6 +1206,7 @@ public sealed class MainWindow : Window
     private void HideLive(Curve? curve, bool park = false)
     {
         _videoLive = false;
+        _revealGeneration++;
         _videoHit.Visibility = Visibility.Collapsed;
         var view = _web.View;
         Motion.Cancel(view, "opacity");
@@ -1205,9 +1229,15 @@ public sealed class MainWindow : Window
         }
     }
 
-    /// <summary>몇 초 뒤 실제 영상이 0.45초 easeInOut으로 녹아든다 (영상이 없는 곡이면 그림 그대로)</summary>
-    private void RevealLive(double after)
+    private int _revealGeneration;
+
+    /// <summary>
+    /// 몇 초 뒤 실제 영상이 0.45초 easeInOut으로 녹아든다 (영상이 없는 곡이면 그림 그대로).
+    /// 기다림은 타이머로 한다: 애니메이션을 끈 PC에서도 영상 버전으로 바뀌는 동안 웹 페이지가 비치지 않게.
+    /// </summary>
+    private async void RevealLive(double after)
     {
+        var generation = ++_revealGeneration;
         if (_player.Current?.VideoVersionId == null) return;
         var view = _web.View;
         PlaceLive();
@@ -1216,7 +1246,9 @@ public sealed class MainWindow : Window
         Canvas.SetZIndex(_videoHit, 4);
         _videoHit.Visibility = Visibility.Visible;
         _videoLive = true;
-        Motion.Opacity(view, 1, Curve.EaseInOut(0.45), after, from: view.Opacity);
+        await Task.Delay(TimeSpan.FromSeconds(after * Motion.TimeScale));
+        if (generation != _revealGeneration || !_videoLive) return;
+        Motion.Opacity(view, 1, Curve.EaseInOut(0.45), from: view.Opacity);
     }
 
     /// <summary>영상을 누르면 가운데에 재생/일시정지 표시가 튀어 올랐다가(스프링 0.3초) 0.65초 뒤 사라진다</summary>
