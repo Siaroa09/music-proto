@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Mac판 자동 업데이트 목록 (Sparkle). scripts/release-mac.sh가 쓴다. 칩마다 따로: appcast.xml은 Apple Silicon, appcast-intel.xml은 Intel. -->
+<rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
+  <channel>
+    <title>Music Proto</title>
+    <item>
+      <title>Music Proto 0.2.10</title>
+      <pubDate>Thu, 24 Dec 2026 03:15:07 +0000</pubDate>
+      <sparkle:version>0.2.10</sparkle:version>
+      <sparkle:shortVersionString>0.2.10</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
+      <sparkle:releaseNotesLink>https://github.com/Siaroa09/music-proto/releases/tag/v0.2.10</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/Siaroa09/music-proto/releases/download/v0.2.10/MusicProto-mac-intel-0.2.10.zip" sparkle:edSignature="8A0aAxAVEO0b7sjXRhfsUoAPnShVeRMn2HZ55yEeRRo8vzG9ksHyHwKeTL82gSWTrvZHcUTJu+4DzF8cA/f1Bw==" length="4885370" type="application/octet-stream"/>
+    </item>
+  </channel>
+</rss>
