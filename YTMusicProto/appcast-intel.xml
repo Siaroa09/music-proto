@@ -4,13 +4,13 @@
   <channel>
     <title>Music Proto</title>
     <item>
-      <title>Music Proto 0.2.10</title>
-      <pubDate>Thu, 24 Dec 2026 03:15:07 +0000</pubDate>
-      <sparkle:version>0.2.10</sparkle:version>
-      <sparkle:shortVersionString>0.2.10</sparkle:shortVersionString>
+      <title>Music Proto 0.2.11</title>
+      <pubDate>Sat, 26 Dec 2026 01:44:50 +0000</pubDate>
+      <sparkle:version>0.2.11</sparkle:version>
+      <sparkle:shortVersionString>0.2.11</sparkle:shortVersionString>
       <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
-      <sparkle:releaseNotesLink>https://github.com/Siaroa09/music-proto/releases/tag/v0.2.10</sparkle:releaseNotesLink>
-      <enclosure url="https://github.com/Siaroa09/music-proto/releases/download/v0.2.10/MusicProto-mac-intel-0.2.10.zip" sparkle:edSignature="8A0aAxAVEO0b7sjXRhfsUoAPnShVeRMn2HZ55yEeRRo8vzG9ksHyHwKeTL82gSWTrvZHcUTJu+4DzF8cA/f1Bw==" length="4885370" type="application/octet-stream"/>
+      <sparkle:releaseNotesLink>https://github.com/Siaroa09/music-proto/releases/tag/v0.2.11</sparkle:releaseNotesLink>
+      <enclosure url="https://github.com/Siaroa09/music-proto/releases/download/v0.2.11/MusicProto-mac-intel-0.2.11.zip" sparkle:edSignature="P7Iu4smHNV4SXH52R2giGjcy8ubKEo14Xsr/YUfyjgppYTRJcz/nFeb+DwBkngFMrGIev76TCHRhZFpeokMoBQ==" length="4968802" type="application/octet-stream"/>
     </item>
   </channel>
 </rss>
